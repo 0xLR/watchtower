@@ -162,3 +162,32 @@ success, signing, clean-machine installation, or CI execution is claimed.
 - Notices were regenerated for the same 899 dependency versions; only the
   profile-dependent sidecar description changed. No dependencies were added.
   Installers remain unsigned; no installation or publication was performed.
+
+## Native freeze recovery and quiet discovery, 2026-12-30
+
+- Regression proxies reproduce both an RTSP socket closing and a socket staying
+  open without supplying data. Both tests fail against the previous reader and
+  pass after the fix, with the existing broadcast subscriber receiving frames
+  again. All four native lifecycle tests pass, including viewer sharing/idle
+  cleanup and probing a live stream without opening a second connection.
+- A nine-tile Chromium Retina grid runs for sixty seconds after playback starts.
+  Every tile's video frame count advances at each ten-second checkpoint, every
+  connected peer receives RTCP sender reports, and no extra WHEP negotiation is
+  needed during healthy playback.
+- A three-tile regression stops one track and simulates a frozen frame counter,
+  an advancing media clock, and low readyState. That tile automatically negotiates
+  once more and resumes decoded frames without a page reload; the other tiles do
+  not reconnect. The check passes in 31.7 seconds, including the existing bounded
+  reconnect delay. Pure watchdog tests cover these conditions and clock fallback.
+- `cargo test --workspace`, eleven frontend tests, frontend lint, workspace Clippy,
+  formatting, and all four packaging checks pass. The recovery integration test
+  also verifies that rediscovery at the saved address emits no additional commit
+  or address-change event. The routine same-IP notification and listener were
+  removed; actual address-change notifications remain.
+- The Retina-only Windows executable and installers were rebuilt at the existing
+  release paths. No dependencies, credentials, or camera settings were changed;
+  notices were regenerated for the same 899 resolved dependency versions.
+- Direct native-window verification was unavailable: the Computer Use native
+  pipe could not be connected after the documented retry/reset sequence. These
+  automated results use synthetic RTSP cameras and Chromium; the user's actual
+  home cameras and Windows WebView2 still require a retry in the rebuilt app.

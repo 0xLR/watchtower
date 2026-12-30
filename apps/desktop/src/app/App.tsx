@@ -32,7 +32,6 @@ export function App() {
     void listen<AddressChanged>('camera:address-changed', event => {
       setNotice(`Camera address updated: ${event.payload.old_host} → ${event.payload.new_host}`); void refresh();
     }).then(unlisten => disposed ? unlisten() : cleanups.push(unlisten));
-    void listen<string>('camera:recovery-notice', event => setNotice(event.payload)).then(unlisten => disposed ? unlisten() : cleanups.push(unlisten));
     return () => { disposed = true; cleanups.forEach(unlisten => unlisten()); };
   }, [refresh]);
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(''), 10000); return () => clearTimeout(timer); }, [notice]);

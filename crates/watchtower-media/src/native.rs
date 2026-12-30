@@ -28,8 +28,12 @@ use tokio::{
 };
 use watchtower_core::{MediaEngine, Playback, StreamBackend, StreamStatus};
 use webrtc::{
-    api::{media_engine::MediaEngine as RtcMedia, setting_engine::SettingEngine, APIBuilder},
+    api::{
+        interceptor_registry::register_default_interceptors, media_engine::MediaEngine as RtcMedia,
+        setting_engine::SettingEngine, APIBuilder,
+    },
     ice::{mdns::MulticastDnsMode, network_type::NetworkType},
+    interceptor::registry::Registry,
     media::Sample,
     peer_connection::{
         configuration::RTCConfiguration, peer_connection_state::RTCPeerConnectionState,
@@ -44,6 +48,7 @@ struct Frame {
     data: Bytes,
     ticks: i64,
     key: bool,
+    generation: u64,
 }
 struct Source {
     url: String,
@@ -70,25 +75,48 @@ impl Source {
         if reader.as_ref().is_none_or(JoinHandle::is_finished) {
             let source = self.clone();
             *reader = Some(tokio::spawn(async move {
-                let Ok(Ok(mut session)) = timeout(Duration::from_secs(12), open(&source.url)).await
-                else {
-                    return;
-                };
                 let mut cancel = source.cancelled.subscribe();
                 let mut idle = tokio::time::interval(Duration::from_secs(1));
-                loop {
-                    tokio::select! {
-                        _=cancel.changed()=>break,
-                        _=idle.tick()=>if source.frames.receiver_count()==0{break;},
-                        item=timeout(Duration::from_secs(12),session.next())=>match item {
-                            Ok(Some(Ok(CodecItem::VideoFrame(frame))))=>{
-                                let ticks=frame.timestamp().elapsed(); let key=frame.is_random_access_point();
-                                let data=Bytes::from(frame.into_data());
-                                source.bytes.fetch_add(data.len() as u64,Ordering::Relaxed);
-                                let _=source.frames.send(Frame{data,ticks,key});
-                            },
-                            Ok(Some(Ok(_)))=>{}, _=>break,
+                let mut generation = 0u64;
+                'reader: loop {
+                    if *cancel.borrow() || source.frames.receiver_count() == 0 {
+                        break;
+                    }
+                    let opened = tokio::select! {
+                        _ = cancel.changed() => break,
+                        opened = timeout(Duration::from_secs(12), open(&source.url)) => opened,
+                    };
+                    if let Ok(Ok(mut session)) = opened {
+                        generation = generation.wrapping_add(1);
+                        // Keep this deadline outside select: the idle tick must not
+                        // reset it when the camera stops supplying video.
+                        let deadline = tokio::time::sleep(Duration::from_secs(8));
+                        tokio::pin!(deadline);
+                        loop {
+                            tokio::select! {
+                                _ = cancel.changed() => break 'reader,
+                                _ = idle.tick() => if source.frames.receiver_count() == 0 { break 'reader; },
+                                _ = &mut deadline => break,
+                                item = session.next() => match item {
+                                    Some(Ok(CodecItem::VideoFrame(frame))) => {
+                                        deadline.as_mut().reset(tokio::time::Instant::now() + Duration::from_secs(8));
+                                        let ticks = frame.timestamp().elapsed();
+                                        let key = frame.is_random_access_point();
+                                        let data = Bytes::from(frame.into_data());
+                                        source.bytes.fetch_add(data.len() as u64, Ordering::Relaxed);
+                                        let _ = source.frames.send(Frame { data, ticks, key, generation });
+                                    },
+                                    Some(Ok(_)) => {},
+                                    _ => break,
+                                }
+                            }
                         }
+                    }
+                    // Retry in the same shared reader so existing viewers resume.
+                    // Errors and source URLs never leave this task.
+                    tokio::select! {
+                        _ = cancel.changed() => break,
+                        _ = tokio::time::sleep(Duration::from_secs(1)) => {},
                     }
                 }
             }));
@@ -298,7 +326,10 @@ async fn create_peer(
         Some(Duration::from_secs(5)),
         Some(Duration::from_secs(1)),
     );
+    let registry = register_default_interceptors(Registry::new(), &mut media)
+        .map_err(|_| MediaError::Connection)?;
     let api = APIBuilder::new()
+        .with_interceptor_registry(registry)
         .with_media_engine(media)
         .with_setting_engine(settings)
         .build();
@@ -331,7 +362,7 @@ async fn create_peer(
         let session_id=uuid::Uuid::new_v4().simple().to_string();let finished_id=session_id.clone();let weak=Arc::downgrade(&shared);
         let task=tokio::spawn(async move {
             let rtcp=tokio::spawn(async move{while sender.read_rtcp().await.is_ok(){}});
-            let mut previous=None;let mut key_required=true;let started=tokio::time::Instant::now();
+            let mut previous=None;let mut key_required=true;let mut generation=None;let started=tokio::time::Instant::now();
             let mut health=tokio::time::interval(Duration::from_secs(1));
             loop {
                 tokio::select! {
@@ -343,6 +374,9 @@ async fn create_peer(
                     frame=frames.recv()=>match frame {
                         Ok(frame)=>{
                             if peer.connection_state()!=RTCPeerConnectionState::Connected {continue;}
+                            if generation != Some(frame.generation) {
+                                generation = Some(frame.generation); key_required = true; previous = None;
+                            }
                             if key_required&&!frame.key{continue;}key_required=false;
                             let duration=sample_duration(previous,frame.ticks);previous=Some(frame.ticks);
                             if track.write_sample(&Sample{data:frame.data,duration,..Default::default()}).await.is_err(){break;}
@@ -477,6 +511,74 @@ impl Backend for Native {
 #[cfg(test)]
 mod tests {
     use super::*;
+    async fn recovers_existing_viewer(silent: bool) {
+        let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+            .await
+            .unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let attempts = Arc::new(AtomicU64::new(0));
+        let observed = attempts.clone();
+        let (interrupt, mut interrupted) = tokio::sync::oneshot::channel::<()>();
+        let proxy = tokio::spawn(async move {
+            let mut tasks = tokio::task::JoinSet::new();
+            let (mut camera, _) = listener.accept().await.unwrap();
+            observed.fetch_add(1, Ordering::SeqCst);
+            let mut fixture = tokio::net::TcpStream::connect(("127.0.0.1", 8554))
+                .await
+                .unwrap();
+            tasks.spawn(async move {
+                tokio::select! {
+                    _ = tokio::io::copy_bidirectional(&mut camera, &mut fixture) => {},
+                    _ = &mut interrupted => {
+                        if silent { std::future::pending::<()>().await; }
+                    }
+                }
+            });
+            loop {
+                let (mut camera, _) = listener.accept().await.unwrap();
+                observed.fetch_add(1, Ordering::SeqCst);
+                tasks.spawn(async move {
+                    let mut fixture = tokio::net::TcpStream::connect(("127.0.0.1", 8554))
+                        .await
+                        .unwrap();
+                    let _ = tokio::io::copy_bidirectional(&mut camera, &mut fixture).await;
+                });
+            }
+        });
+        let source = Arc::new(Source::new(&format!(
+            "rtsp://127.0.0.1:{port}/watchtower-test"
+        )));
+        let mut viewer = source.subscribe().await;
+        timeout(Duration::from_secs(6), viewer.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        interrupt.send(()).unwrap();
+        let recovered = timeout(Duration::from_secs(18), async {
+            while attempts.load(Ordering::SeqCst) < 2 {
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            while viewer.try_recv().is_ok() {}
+            viewer.recv().await.unwrap();
+        })
+        .await;
+        source.stop().await;
+        proxy.abort();
+        assert!(
+            recovered.is_ok(),
+            "existing viewer did not resume after RTSP interruption"
+        );
+    }
+    #[tokio::test]
+    #[ignore = "requires local synthetic RTSP fixture"]
+    async fn reconnects_existing_viewer_after_rtsp_disconnect() {
+        recovers_existing_viewer(false).await;
+    }
+    #[tokio::test]
+    #[ignore = "requires local synthetic RTSP fixture"]
+    async fn reconnects_existing_viewer_after_rtsp_silence() {
+        recovers_existing_viewer(true).await;
+    }
     #[test]
     fn timestamps_do_not_create_unbounded_or_negative_durations() {
         assert_eq!(sample_duration(Some(0), 9000), Duration::from_millis(100));

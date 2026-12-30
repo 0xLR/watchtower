@@ -104,4 +104,20 @@ async fn swapped_ip_updates_persistence_and_emits_one_change() {
         Some("192.168.1.21")
     );
     assert_eq!(updates.lock().unwrap().len(), 1);
+    let saved = store.cameras().await.unwrap().remove(0);
+    let saved_identity = store.identity(&saved.id).await.unwrap();
+    assert_eq!(
+        recover_camera(
+            &saved,
+            &saved_identity,
+            &FakeNetwork,
+            &sink,
+            &["ethernet".into()]
+        )
+        .await
+        .unwrap(),
+        Decision::Match("192.168.1.21".into())
+    );
+    // Rediscovery at the saved address performs no commit or address-change event.
+    assert_eq!(updates.lock().unwrap().len(), 1);
 }

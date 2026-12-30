@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Playback } from '../../../../packages/ipc-types/Playback';
 import { nextSupportedTransport, type Transport } from './transport';
 import { connectWhep } from './whep';
+import { PlaybackWatchdog } from './watchdog';
 
 export type PlayerState = 'connecting' | 'live' | 'unreachable' | 'paused';
 export function StreamPlayer({ load, paused, onState }: { load: () => Promise<Playback>; paused: boolean; onState?: (state: PlayerState) => void }) {
@@ -69,16 +70,17 @@ export function StreamPlayer({ load, paused, onState }: { load: () => Promise<Pl
           element.src = playback.websocket_url;
         }
         video.addEventListener('error', failed);
+        let watchdog: PlaybackWatchdog | undefined;
         video.addEventListener('playing', () => {
           if (disposed) return;
           clearTimeout(timeout); update('live');
           setDimensions(`${video.videoWidth} × ${video.videoHeight}`);
+          watchdog ??= new PlaybackWatchdog();
         });
-        let lastTime = -1, stalled = 0;
         progress = setInterval(() => {
-          if (video.readyState >= 2 && video.currentTime === lastTime) stalled += 1; else stalled = 0;
-          lastTime = video.currentTime;
-          if (stalled >= 12) failed();
+          const quality = video.getVideoPlaybackQuality?.();
+          const frames = quality ? quality.totalVideoFrames - quality.droppedVideoFrames : undefined;
+          if (watchdog?.stalled({ time: video.currentTime, frames }, performance.now())) failed();
         }, 1000);
         timeout = setTimeout(failed, transport === 'hls' ? 16000 : playback.whep_url ? 15000 : 8000);
         void video.play().catch(() => {});

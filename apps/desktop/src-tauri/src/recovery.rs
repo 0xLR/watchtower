@@ -6,7 +6,7 @@ use std::{
 };
 use tauri::{AppHandle, Emitter};
 use watchtower_core::*;
-use watchtower_netid::{Decision, RecoverySink, RetryState};
+use watchtower_netid::{RecoverySink, RetryState};
 
 struct Sink {
     state: Arc<AppState>,
@@ -251,7 +251,7 @@ pub fn start(state: Arc<AppState>, app: AppHandle) {
                         serial: identity.serial.is_some(),
                         port: camera.port,
                     };
-                    let decision = tokio::time::timeout(
+                    let _ = tokio::time::timeout(
                         Duration::from_secs(55),
                         watchtower_netid::recover_camera(
                             &camera,
@@ -262,11 +262,6 @@ pub fn start(state: Arc<AppState>, app: AppHandle) {
                         ),
                     )
                     .await;
-                    if let Ok(Ok(Decision::Match(host))) = decision {
-                        if host == camera.host {
-                            let _=app.emit("camera:recovery-notice",format!("{} is still at its saved address. Check its stream settings and credentials.",camera.name));
-                        }
-                    }
                     recovering.lock().await.remove(&camera.id);
                 });
             }
