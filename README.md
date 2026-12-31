@@ -44,7 +44,8 @@ with unsaved changes asks whether to discard them or keep editing. Clone edits
 apply independently from their source camera.
 
 Camera tiles have **Listen / Mute** and **Volume** controls. Playback starts muted;
-listening to another camera mutes the previous one. Expanding/collapsing a camera,
+listening to another camera mutes the previous one. Opening a camera's full view
+automatically enables its audio when supported. Returning to the grid,
 hiding/minimizing the window, or switching to Map clears the listening selection.
 
 The native Retina engine supports **G.711 A-law / PCMA, 8 kHz, mono** audio without

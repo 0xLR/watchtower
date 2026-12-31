@@ -13,7 +13,12 @@ export function StreamPlayer({ load, paused, onState, audible = false, volume = 
   const audioCallback = useRef(onAudio); audioCallback.current = onAudio;
   useEffect(() => {
     const video = activeVideo.current;
-    if (video) { video.muted = !audible || paused; video.volume = volume; if (audible && !paused) void video.play().catch(() => audioCallback.current?.('unavailable')); }
+    if (video) {
+      video.muted = !audible || paused; video.volume = volume;
+      if (audible && !paused) void video.play().catch(error => {
+        if (activeVideo.current === video && audibleRef.current && error instanceof DOMException && error.name === 'NotAllowedError') audioCallback.current?.('unavailable');
+      });
+    }
   }, [audible, paused, volume]);
   const host = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<PlayerState>('connecting');

@@ -58,10 +58,12 @@ test('native PCMA audio decodes with video and Listen controls keep one camera a
   await page.getByRole('button', { name: 'Mute Test camera 04', exact: true }).click();
   await expect.poll(() => tiles.nth(3).locator('video').evaluate(node => (node as HTMLVideoElement).muted)).toBe(true);
   expect(await page.evaluate(() => (window as unknown as { __audioPeers: RTCPeerConnection[] }).__audioPeers.length)).toBe(initialPeers);
-  await page.getByRole('button', { name: 'Listen to Test camera 01', exact: true }).click();
-  await page.getByRole('button', { name: 'Expand Test camera 01', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Listen to Test camera 01', exact: true })).toBeEnabled({ timeout: 25000 });
-  await page.getByRole('button', { name: 'Listen to Test camera 01', exact: true }).click();
+  await page.getByRole('button', { name: 'Listen to Test camera 04', exact: true }).click();
+  await video.click();
+  await expect(page.getByRole('button', { name: 'Mute Test camera 01', exact: true })).toBeEnabled({ timeout: 25000 });
+  await expect.poll(() => page.locator('.camera-tile video').evaluate(node => (node as HTMLVideoElement).muted)).toBe(false);
+  await page.getByRole('button', { name: 'Mute Test camera 01', exact: true }).click();
+  await expect.poll(() => page.locator('.camera-tile video').evaluate(node => (node as HTMLVideoElement).muted)).toBe(true);
   await page.screenshot({ path: '../../docs/screenshots/native-audio.png', fullPage: true });
   await page.getByRole('button', { name: 'Map', exact: true }).click();
   await page.getByRole('button', { name: 'Live feeds', exact: true }).click();

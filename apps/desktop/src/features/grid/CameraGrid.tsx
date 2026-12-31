@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useState, type CSSProperties, type MouseEvent } from 'react';
 import type { Playback } from '../../../../../packages/ipc-types/Playback';
 import { StreamPlayer, type PlayerState } from '../../player/StreamPlayer';
 import { columnsFor, reorder, type Layout } from './layout';
@@ -13,7 +13,7 @@ type GridProps = {
   onReorder: (ids: string[]) => void; onEdit: (id: string) => void;
   onState: (id: string, state: PlayerState, main: boolean) => void;
 };
-function CameraTile({ camera, expanded, paused, main, playback, onState, onExpand, onEdit, move, index, audible, onListen }: {
+function CameraTile({ camera, expanded, paused, main, playback, onState, onExpand, onEdit, move, index, audible: requestedAudible, onListen }: {
   audible: boolean; onListen: () => void;
   camera: GridCamera; expanded: boolean; paused: boolean; main: boolean; index: number;
   playback: GridProps['playback']; onState: GridProps['onState']; onExpand: () => void; onEdit: () => void; move: (offset: number) => void;
@@ -21,11 +21,20 @@ function CameraTile({ camera, expanded, paused, main, playback, onState, onExpan
   const [audio, setAudio] = useState<AudioStatus>('checking');
   const [volume, setVolume] = useState(.7);
   const [status, setStatus] = useState<PlayerState>('connecting');
+  const audible = requestedAudible && audioAvailable(audio);
+  const expand = (event: MouseEvent<HTMLElement>) => {
+    const video = event.currentTarget.closest('.camera-tile')?.querySelector('video');
+    if (!expanded && !paused && video && audioAvailable(audio)) {
+      video.muted = false; video.volume = volume;
+      void video.play().catch(() => {});
+    }
+    onExpand();
+  };
   const load = useCallback(() => playback(camera.id, main), [playback, camera.id, main]);
   const state = useCallback((value: PlayerState) => { setStatus(value); onState(camera.id, value, main); }, [camera.id, onState, main]);
   return <article className={`camera-tile ${expanded ? 'is-expanded' : ''}`}>
-    <header className="camera-header"><div className="camera-title"><span className="camera-index">{String(index + 1).padStart(2, '0')}</span><button className="text-button camera-name" onClick={onExpand} aria-label={`${expanded ? 'Collapse' : 'Expand'} ${camera.name}`}>{camera.name}</button></div><div className="tile-actions"><button className="icon-button" onClick={() => move(-1)} aria-label={`Move ${camera.name} earlier`}>←</button><button className="icon-button" onClick={() => move(1)} aria-label={`Move ${camera.name} later`}>→</button><button className="icon-button" onClick={onEdit} aria-label={`Edit ${camera.name}`}>Edit</button></div></header>
-    <div className="camera-view"><div className="camera-feed"><div className="video-stage" onClick={onExpand}><StreamPlayer load={load} paused={paused} onState={state} audible={audible} volume={volume} onAudio={setAudio} /></div>
+    <header className="camera-header"><div className="camera-title"><span className="camera-index">{String(index + 1).padStart(2, '0')}</span><button className="text-button camera-name" onClick={expand} aria-label={`${expanded ? 'Collapse' : 'Expand'} ${camera.name}`}>{camera.name}</button></div><div className="tile-actions"><button className="icon-button" onClick={() => move(-1)} aria-label={`Move ${camera.name} earlier`}>←</button><button className="icon-button" onClick={() => move(1)} aria-label={`Move ${camera.name} later`}>→</button><button className="icon-button" onClick={onEdit} aria-label={`Edit ${camera.name}`}>Edit</button></div></header>
+    <div className="camera-view"><div className="camera-feed"><div className="video-stage" onClick={expand}><StreamPlayer load={load} paused={paused} onState={state} audible={audible} volume={volume} onAudio={setAudio} /></div>
     <div className="audio-toolbar" aria-label={`Audio for ${camera.name}`}>
       <button type="button" className="button" aria-label={`${audible ? 'Mute' : 'Listen to'} ${camera.name}`} aria-pressed={audible} disabled={paused || (!audible && (status !== 'live' || !audioAvailable(audio)))} onClick={event => { const video = event.currentTarget.closest('.camera-tile')?.querySelector('video'); if (video) { video.muted = audible; video.volume = volume; if (!audible) void video.play().catch(() => {}); } onListen(); }}>{audible ? 'Mute' : 'Listen'}</button>
       <label className="audio-volume"><span>Volume</span><input type="range" min="0" max="100" step="1" aria-label={`Volume for ${camera.name}`} value={Math.round(volume * 100)} disabled={paused || !audioAvailable(audio)} onChange={event => setVolume(Number(event.target.value) / 100)} /></label>
@@ -39,7 +48,8 @@ export function CameraGrid(props: GridProps) {
   const [listening, setListening] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
   useEffect(() => { if (props.focus) setExpanded(props.focus.id); }, [props.focus]);
-  useEffect(() => { setListening(null); }, [props.paused, expanded]);
+  useEffect(() => { setListening(expanded); }, [expanded]);
+  useEffect(() => { setListening(null); }, [props.paused]);
   const [dragged, setDragged] = useState<string>();
   useEffect(() => {
     const key = (event: KeyboardEvent) => { if (event.key === 'Escape' && !document.querySelector('dialog[open]')) setExpanded(null); };

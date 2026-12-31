@@ -447,3 +447,19 @@ and audio energy each advance across three consecutive eight-second intervals.
 The release executable, MSI and NSIS installers built successfully with the default
 Retina-only profile; installer SHA256 checksums were refreshed. No go2rtc or
 MediaMTX executable is bundled.
+
+### Full-view automatic audio follow-up
+
+Opening a camera by clicking its video or name selects its supported audio and
+mutes the previously selected camera. Returning to the grid clears that selection;
+explicit Mute in full view remains effective. Audio availability is checked again
+when switching from substream to main stream. Interrupted play promises from the
+previous video no longer mark the replacement stream's audio unavailable.
+
+The synthetic PCMA browser regression passes after clicking the video while a
+different camera is audible, confirming automatic unmute and subsequent explicit
+mute. The sustained audio checks, all 19 frontend unit tests and TypeScript/ESLint
+pass.
+
+The full-view audio follow-up release executable and both installers rebuilt
+successfully; installer checksums were refreshed.

@@ -26,10 +26,12 @@ interceptors, video keyframe gating and reconnect protections.
 The WHEP client requests receive-only audio plus video and merges both into one
 MediaStream, including streamless track events. Replacing srcObject per track
 would lose a track. It never requests a microphone. PCMA is decoded by the webview.
-Streams remain muted until a user chooses Listen; the button calls play during
-that gesture. Changing volume/mute does not recreate the peer or RTSP session.
+Grid streams start muted. Choosing Listen or opening a camera's full view enables
+supported audio; both actions call play during the user gesture. Changing
+volume/mute does not recreate the peer or RTSP session.
 CameraGrid holds one listening ID in memory; another Listen selection mutes the
-previous camera. Changing expansion/visibility/workspace clears it. Mute remains
+previous camera. Opening full view selects that camera; collapsing, changing
+visibility or switching workspace clears it. Mute remains
 available for an already selected camera during a transient stream failure.
 
 Controls show missing/unsupported audio separately from video state. A video-only
