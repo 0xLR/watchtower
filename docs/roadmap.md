@@ -21,15 +21,15 @@ On 2026-11-10 the user authorized selectable engines: native Retina plus optiona
 go2rtc and MediaMTX sidecars. ADR 0006 records the facade, compatible settings
 migration, per-camera overrides, transport capabilities and verification scope.
 
-On 2026-12-31 the user requested the following feature order. Only M7 is active;
+On 2026-12-31 the user requested the following feature order. M7 is implemented; the user subsequently prioritized M10–M12 ahead of M8–M9;
 see `plan.md` section 12 for acceptance criteria and scope.
 
 | Milestone | Status | Feature |
 | --- | --- | --- |
-| M7 | Implemented; physical camera check pending | Optional ONVIF PTZ in the expanded camera view |
+| M7 | Implemented; user confirmed camera controls work | Optional ONVIF PTZ in the expanded camera view |
 | M8 | Planned | Named saved views with selected feeds and grid settings |
 | M9 | Planned audit/polish | Camera renaming and manual connection editing (baseline already exists) |
-| M10 | Planned | Assign coordinates by clicking a map |
-| M11 | Planned | Street-map/satellite switching |
-| M12 | Planned | Global camera map |
+| M10 | Implemented | Assign coordinates by clicking a map |
+| M11 | Implemented; online tiles opt-in, no key | Street-map/satellite switching |
+| M12 | Implemented | Global camera map |
 | M13 | Planned | Named locations with drawn perimeters and camera associations |

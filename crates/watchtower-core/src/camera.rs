@@ -58,6 +58,8 @@ pub struct CameraIdentity {
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "../../../packages/ipc-types/CameraView.ts")]
 pub struct CameraView {
+    #[serde(default)]
+    pub location: Option<crate::Coordinates>,
     pub camera: Camera,
     pub identity: CameraIdentity,
     pub tracking: bool,

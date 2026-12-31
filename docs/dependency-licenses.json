@@ -318,10 +318,22 @@
     "source": "https://www.npmjs.com/package/@types/estree/v/1.0.10"
   },
   {
+    "name": "@types/geojson",
+    "version": "7946.0.16",
+    "license": "MIT",
+    "source": "https://www.npmjs.com/package/@types/geojson/v/7946.0.16"
+  },
+  {
     "name": "@types/json-schema",
     "version": "7.0.15",
     "license": "MIT",
     "source": "https://www.npmjs.com/package/@types/json-schema/v/7.0.15"
+  },
+  {
+    "name": "@types/leaflet",
+    "version": "1.9.21",
+    "license": "MIT",
+    "source": "https://www.npmjs.com/package/@types/leaflet/v/1.9.21"
   },
   {
     "name": "@types/react",
@@ -2382,6 +2394,12 @@
     "source": "https://crates.io/crates/lazy_static/1.5.1"
   },
   {
+    "name": "leaflet",
+    "version": "1.9.4",
+    "license": "BSD-2-Clause",
+    "source": "https://www.npmjs.com/package/leaflet/v/1.9.4"
+  },
+  {
     "name": "levn",
     "version": "0.4.1",
     "license": "MIT",
@@ -2602,6 +2620,12 @@
     "version": "3.3.20",
     "license": "MIT",
     "source": "https://www.npmjs.com/package/nanoid/v/3.3.20"
+  },
+  {
+    "name": "Natural Earth land (110m)",
+    "version": "5.1.2",
+    "license": "Public Domain",
+    "source": "https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_110m_land.geojson"
   },
   {
     "name": "natural-compare",

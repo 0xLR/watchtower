@@ -79,6 +79,25 @@ async fn persistence_identity_order_and_secret_boundary() {
     };
     store.save(&camera, &identity).await.unwrap();
     store.record_onvif(&camera.id, 9090, true).await.unwrap();
+    let location = watchtower_core::Coordinates {
+        latitude: 45.125,
+        longitude: -75.25,
+    };
+    store
+        .set_location(&camera.id, Some(location))
+        .await
+        .unwrap();
+    assert!(store.set_location("missing", Some(location)).await.is_err());
+    assert!(store
+        .set_location(
+            &camera.id,
+            Some(watchtower_core::Coordinates {
+                latitude: f64::NAN,
+                longitude: 0.0
+            })
+        )
+        .await
+        .is_err());
     let mut second = camera.clone();
     second.id = "camera-b".into();
     second.name = "Back".into();
@@ -106,6 +125,14 @@ async fn persistence_identity_order_and_secret_boundary() {
         ..Default::default()
     };
     store.save_settings(&settings).await.unwrap();
+    assert!(!store.map_preferences().await.unwrap().enabled);
+    store
+        .save_map_preferences(&watchtower_core::MapPreferences {
+            enabled: true,
+            style: watchtower_core::MapStyle::Satellite,
+        })
+        .await
+        .unwrap();
     store.close().await;
     let reopened = Store::open(&path).await.unwrap();
     let cameras = reopened.cameras().await.unwrap();
@@ -113,6 +140,13 @@ async fn persistence_identity_order_and_secret_boundary() {
         cameras[1].media_engine,
         Some(watchtower_core::MediaEngine::Retina)
     );
+    assert_eq!(reopened.location(&camera.id).await.unwrap(), Some(location));
+    reopened
+        .set_location(&second.id, Some(location))
+        .await
+        .unwrap();
+    reopened.set_location(&second.id, None).await.unwrap();
+    assert_eq!(reopened.location(&second.id).await.unwrap(), None);
     assert_eq!(cameras[1].onvif_port, Some(9090));
     let detected = reopened.identity(&camera.id).await.unwrap();
     assert_eq!(detected.onvif_port, Some(9090));
@@ -124,8 +158,12 @@ async fn persistence_identity_order_and_secret_boundary() {
         identity.mac
     );
     assert!(reopened.settings().await.unwrap().background_sweep);
+    let maps = reopened.map_preferences().await.unwrap();
+    assert!(maps.enabled);
+    assert_eq!(maps.style, watchtower_core::MapStyle::Satellite);
     assert_eq!(secrets.get(&camera.id).unwrap().as_deref(), Some(secret));
     reopened.delete(&camera.id).await.unwrap();
+    assert_eq!(reopened.location(&camera.id).await.unwrap(), None);
     assert!(reopened.identity(&camera.id).await.unwrap().mac.is_none());
     reopened.close().await;
     let bytes = std::fs::read(&path).unwrap();

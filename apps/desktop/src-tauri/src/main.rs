@@ -8,6 +8,8 @@ mod recovery;
 mod state;
 use commands::cameras::*;
 use commands::discovery::*;
+use commands::locations::*;
+use commands::maps::*;
 use commands::ptz::*;
 use tauri::Manager;
 #[tauri::command]
@@ -45,6 +47,9 @@ fn main() {
             snapshot,
             test_camera,
             save_camera,
+            save_camera_location,
+            map_configuration,
+            save_map_configuration,
             clone_camera,
             playback,
             delete_camera,

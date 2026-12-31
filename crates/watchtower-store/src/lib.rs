@@ -16,6 +16,8 @@ pub enum StoreError {
     Settings(#[from] serde_json::Error),
     #[error("Camera order is out of date. Refresh and try again.")]
     Order,
+    #[error("The camera location is invalid or the camera no longer exists.")]
+    Location,
 }
 #[derive(Clone)]
 pub struct Store {
@@ -129,6 +131,50 @@ impl Store {
             last_seen_host: row.try_get("last_seen_host")?,
         })
     }
+    pub async fn location(
+        &self,
+        id: &str,
+    ) -> Result<Option<watchtower_core::Coordinates>, StoreError> {
+        let row = sqlx::query("SELECT latitude,longitude FROM camera_locations WHERE camera_id=?")
+            .bind(id)
+            .fetch_optional(&self.pool)
+            .await?;
+        row.map(|row| {
+            Ok(watchtower_core::Coordinates {
+                latitude: row.try_get("latitude")?,
+                longitude: row.try_get("longitude")?,
+            })
+        })
+        .transpose()
+    }
+    pub async fn set_location(
+        &self,
+        id: &str,
+        location: Option<watchtower_core::Coordinates>,
+    ) -> Result<(), StoreError> {
+        if let Some(location) = location {
+            location.validate().map_err(|_| StoreError::Location)?;
+        }
+        let mut tx = self.pool.begin().await?;
+        let exists: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM cameras WHERE id=?)")
+            .bind(id)
+            .fetch_one(&mut *tx)
+            .await?;
+        if !exists {
+            return Err(StoreError::Location);
+        }
+        if let Some(location) = location {
+            sqlx::query("INSERT INTO camera_locations(camera_id,latitude,longitude) VALUES(?,?,?) ON CONFLICT(camera_id) DO UPDATE SET latitude=excluded.latitude,longitude=excluded.longitude")
+                .bind(id).bind(location.latitude).bind(location.longitude).execute(&mut *tx).await?;
+        } else {
+            sqlx::query("DELETE FROM camera_locations WHERE camera_id=?")
+                .bind(id)
+                .execute(&mut *tx)
+                .await?;
+        }
+        tx.commit().await?;
+        Ok(())
+    }
     pub async fn delete(&self, id: &str) -> Result<(), StoreError> {
         sqlx::query("DELETE FROM cameras WHERE id=?")
             .bind(id)
@@ -168,6 +214,25 @@ impl Store {
             .transpose()
             .map(|s| s.unwrap_or_default())
             .map_err(Into::into)
+    }
+    pub async fn map_preferences(&self) -> Result<watchtower_core::MapPreferences, StoreError> {
+        let value: Option<String> =
+            sqlx::query_scalar("SELECT value FROM settings WHERE key='maps'")
+                .fetch_optional(&self.pool)
+                .await?;
+        value
+            .map(|v| serde_json::from_str(&v))
+            .transpose()
+            .map(|v| v.unwrap_or_default())
+            .map_err(Into::into)
+    }
+    pub async fn save_map_preferences(
+        &self,
+        preferences: &watchtower_core::MapPreferences,
+    ) -> Result<(), StoreError> {
+        sqlx::query("INSERT INTO settings(key,value) VALUES('maps',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")
+            .bind(serde_json::to_string(preferences)?).execute(&self.pool).await?;
+        Ok(())
     }
     pub async fn save_settings(&self, settings: &Settings) -> Result<(), StoreError> {
         sqlx::query("INSERT INTO settings(key,value) VALUES('preferences',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(serde_json::to_string(settings)?).execute(&self.pool).await?;

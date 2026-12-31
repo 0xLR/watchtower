@@ -52,7 +52,7 @@ test('discovery requires explicit interface selection', async ({ page }) => {
   await expect(scan).toBeDisabled();
   await page.getByRole('checkbox', { name: /Test Ethernet/ }).check();
   await expect(scan).toBeEnabled(); await scan.click();
-  await expect(page.getByText('0 devices found', { exact: true })).toBeVisible();
+  await expect(page.getByText('0 new cameras found', { exact: true })).toBeVisible();
 });
 
 test('HLS receives video when WebRTC and MSE signalling fail', async ({ page }) => {

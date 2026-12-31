@@ -5,9 +5,11 @@ import type { CameraInput } from '../../../packages/ipc-types/CameraInput';
 import type { Settings } from '../../../packages/ipc-types/Settings';
 import type { Playback } from '../../../packages/ipc-types/Playback';
 const count = Number(new URL(location.href).searchParams.get('count') ?? 0);
-const makeCamera = (index: number): CameraView => ({ camera: { id: `fixture-${index}`, name: `Test camera ${String(index + 1).padStart(2, '0')}`, created_at: 1, sort_order: index, host: '127.0.0.1', port: 8554, path_main: '/watchtower-test', path_sub: new URL(location.href).searchParams.has('no_sub') ? null : '/watchtower-sub', username: '', source_kind: 'rtsp', onvif_port: null, is_local: false }, identity: { camera_id: `fixture-${index}`, mac: null, onvif_endpoint_uuid: null, serial: null, model: null, onvif_port: null, ptz_supported: null, last_seen_at: null, last_seen_host: null }, tracking: false, status: 'idle' });
+const makeCamera = (index: number): CameraView => ({ location: null, camera: { id: `fixture-${index}`, name: `Test camera ${String(index + 1).padStart(2, '0')}`, created_at: 1, sort_order: index, host: '127.0.0.1', port: 8554, path_main: '/watchtower-test', path_sub: new URL(location.href).searchParams.has('no_sub') ? null : '/watchtower-sub', username: '', source_kind: 'rtsp', onvif_port: null, is_local: false }, identity: { camera_id: `fixture-${index}`, mac: null, onvif_endpoint_uuid: null, serial: null, model: null, onvif_port: null, ptz_supported: null, last_seen_at: null, last_seen_host: null }, tracking: false, status: 'idle' });
 let cameras = Array.from({ length: count }, (_, index) => makeCamera(index));
+if (new URL(location.href).searchParams.has('locations')) cameras.forEach((view, index) => { if (index < 2) view.location = { latitude: 40 + index, longitude: index ? -179 : 179 }; });
 let settings: Settings = { media_engine: 'go2rtc', layout: 'auto', default_substream: true, background_sweep: false, selected_interfaces: [] };
+let mapPreferences = { enabled: false, style: 'street' };
 let tested: CameraInput | undefined;
 let minimized = false;
 const ptzRequests: { command: string; payload: Record<string, unknown> }[] = [];
@@ -20,7 +22,9 @@ mockWindows('main');
 mockIPC((command, args) => {
   const payload = args as Record<string, unknown>;
   switch (command) {
-    case 'snapshot': return { available_engines: new URL(location.href).searchParams.has('native_only') ? ['retina'] : ['retina', 'go2rtc', 'mediamtx'], cameras, settings, media_ready: true, warning: null };
+    case 'map_configuration': return { preferences: mapPreferences };
+    case 'save_map_configuration': mapPreferences = payload.preferences as typeof mapPreferences; return;
+    case 'snapshot': return { available_engines: new URL(location.href).searchParams.has('native_only') ? ['retina'] : ['retina', 'go2rtc', 'mediamtx'], cameras: structuredClone(cameras), settings: structuredClone(settings), media_ready: true, warning: null };
     case 'app_info': return { version: '0.1.0' };
     case 'playback': Object.assign(window, { __lastPlayback: payload }); return streams?.[payload.main ? 'main' : 'sub'] ?? { websocket_url: 'ws://127.0.0.1:1/unavailable', hls_url: 'http://127.0.0.1:1/unavailable' };
     case 'test_camera': tested = payload.input as CameraInput; return 'connection-receipt';
@@ -38,7 +42,7 @@ mockIPC((command, args) => {
       let number = 1; let name;
       do { name = `${source.camera.name} (copy${number === 1 ? '' : ` ${number}`})`; number++; } while (cameras.some(view => view.camera.name === name));
       const id = `clone-${crypto.randomUUID()}`;
-      cameras.push({ ...source, camera: { ...source.camera, id, name, sort_order: cameras.length }, identity: { ...source.identity, camera_id: id } });
+      cameras.push({ ...source, location: null, camera: { ...source.camera, id, name, sort_order: cameras.length }, identity: { ...source.identity, camera_id: id } });
       return id;
     }
     case 'check_onvif':
@@ -60,6 +64,7 @@ mockIPC((command, args) => {
       ptzRequests.push({ command, payload });
       return command === 'ptz_move' ? new Promise(resolve => setTimeout(resolve, 500)) : undefined;
     }
+    case 'save_camera_location': { const view = cameras.find(view => view.camera.id === payload.id); if (!view) throw 'Camera not found'; view.location = payload.location as CameraView['location']; return; }
     case 'delete_camera': cameras = cameras.filter(view => view.camera.id !== payload.id); return;
     case 'save_settings': settings = payload.settings as Settings; return;
     case 'reorder_cameras': cameras = (payload.ids as string[]).map(id => cameras.find(view => view.camera.id === id)!); return;

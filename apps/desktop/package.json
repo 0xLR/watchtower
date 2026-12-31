@@ -14,6 +14,7 @@
   "dependencies": {
     "@tauri-apps/api": "^2.5.0",
     "hls.js": "^1.7.4",
+    "leaflet": "1.9.4",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },
@@ -21,6 +22,7 @@
     "@eslint/js": "^9.27.0",
     "@playwright/test": "^1.65.0",
     "@tauri-apps/cli": "^2.5.0",
+    "@types/leaflet": "1.9.21",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^4.4.1",

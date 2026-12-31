@@ -149,6 +149,11 @@ impl AppState {
                 .cloned()
                 .unwrap_or(StreamStatus::Idle);
             views.push(CameraView {
+                location: self
+                    .store
+                    .location(&camera.id)
+                    .await
+                    .map_err(|e| e.to_string())?,
                 camera,
                 identity,
                 tracking,

@@ -54,3 +54,6 @@ mod cloning;
 pub use cloning::cloned_configuration;
 mod ptz;
 pub use ptz::*;
+
+mod location;
+pub use location::*;

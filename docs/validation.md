@@ -289,3 +289,68 @@ credentials. Home cameras were not moved by these checks.
 The Retina-only Windows executable, NSIS installer and MSI rebuilt successfully;
 installer SHA256 checksums were refreshed. Default bundles retain no optional
 go2rtc/MediaMTX sidecar executables.
+
+
+## M10–M12 camera locations and maps, 2026-12-31
+
+The user explicitly prioritized M10–M12 after PTZ, ahead of M8–M9, and selected
+providers requiring no account/API key. M10, then M11, then M12 were implemented
+and verified in order; M13 remains planned.
+
+- Coordinate tests were written first and confirm inclusive latitude/longitude
+  bounds plus rejection of NaN/infinity. Migration 0004 adds optional per-camera
+  coordinates with foreign-key cleanup. Store tests verify restart persistence,
+  removal, invalid/missing-camera rejection, legacy defaults and map preferences.
+- Three pure frontend tests cover empty/identical points, polar display clamping,
+  ordinary framing and the shortest span across the date line.
+- Four focused browser tests cover click/manual assignment, validation, independent
+  save/removal, opt-in tile requests, street/imagery switching, attribution,
+  tile-failure fallback, persisted preferences, marker selection, map-to-expanded
+  camera navigation, duplicate coordinates through list selection, edit/removal
+  consistency, unassigned/empty states and the 800px layout.
+- Public OSM and USGS world-tile probes each returned HTTP 200 image responses
+  using Watchtower's identifiable User-Agent. No home-camera coordinates were
+  read or sent. Public map tests use synthetic coordinates and camera names.
+- Leaflet 1.9.4 is BSD-2-Clause; its TypeScript/GeoJSON types are MIT. Notices were
+  regenerated. Basemap service/data attribution and usage decisions are in ADR
+  0011. No provider key, remote scripts, perimeter tools or saved views are added.
+
+Cross-platform native map behavior, public tile availability over time and detailed
+imagery outside the U.S. remain limitations. Offline mode is a coordinate grid,
+not a downloaded geographical map. Webview HTTP caching is standard provider-
+controlled caching, not an offline tile-package feature. Native macOS/Linux map
+and existing optional-engine user-agent behavior still need platform review.
+
+
+Workspace tests, strict Clippy, frontend lint and all 14 frontend tests pass.
+The browser suite passed 20 checks with five fixture-only checks skipped; one
+older discovery wording assertion was updated and passed its focused re-run,
+for 21 passing browser checks in total. The global map selection/open/edit/remove
+flow also passes with a live synthetic Retina WebRTC stream. The global map
+screenshot was refreshed and visually inspected after token-based theme fixes.
+
+The Retina-only Windows executable and both NSIS/MSI installers rebuilt
+successfully with M10–M12. Bundle SHA256 checksums were refreshed. Default release
+artifacts retain no go2rtc/MediaMTX sidecar executables.
+
+
+### Offline map overview fix, 2026-12-31
+
+The user reported a blank offline map. The previous fallback had no geographical
+base and only fixed 30-degree lines, invisible at camera-level zoom. Natural Earth
+v5.1.2 public-domain land polygons now ship locally, with adjacent-world copies
+for date-line views. Offline auto-framing uses overview zoom, a World overview
+action is available, and bounded adaptive lines/labels remain at close zooms.
+Online tiles continue above the bundled layer; the grid hides while online tiles
+work. Street and satellite detail still require online imagery.
+
+Sixteen frontend tests and TypeScript/ESLint pass. Map browser regressions pass,
+including a new check that blocks all external requests, verifies bundled
+geography and attribution, then zooms in and checks grid strokes/labels. Dataset
+source, exact SHA-256 and public-domain terms are documented with the asset and
+in ADR 0011; notices generation includes it. No Rust or storage schema changes.
+
+Offline/world-overview screenshot was visually inspected. The Retina-only
+Windows executable and both installers rebuilt successfully; installer checksums
+were refreshed. The running previous executable was preserved as a release-folder
+backup so cameras were not interrupted during the rebuild.

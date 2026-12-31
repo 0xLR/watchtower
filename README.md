@@ -41,6 +41,26 @@ settings to retry with the saved account. Narrow windows stack the controls
 below the video. Cameras without compatible controls continue playing normally.
 This first pass uses bounded nudges rather than presets or continuous holds.
 
+Use **Cameras → Edit → Camera / Location** to click a map point or enter latitude
+and longitude. **Save location** works independently of stream connection tests;
+**Remove location** clears it. Locations are optional and stored on this computer.
+Newly added cameras can be located after saving. Clones start without a location.
+
+Switch to **Map** to see all assigned cameras, select a marker or camera name,
+then **Open live camera** or **Edit camera location**. Cameras without coordinates
+appear in the assignment list. Live video pauses while the Map workspace is open.
+
+Maps include a bundled Natural Earth world overview and an adaptive coordinate
+grid that work offline. **World overview** resets the map to a useful global
+scale. Offline geography is coarse and has no streets or satellite detail.
+Enable **Online maps** for
+**Street map** (OpenStreetMap) or **Satellite / aerial** (USGS National Map).
+No account or API key is required. Enabling tiles sends your IP and viewed map
+area to the selected provider; camera names, credentials and addresses are not
+sent. Detailed USGS imagery is primarily U.S. coverage; close-up imagery elsewhere
+is limited. Tile failures leave markers and coordinate fields usable. Map credits
+remain visible, and the webview caches tiles according to provider HTTP headers.
+
 Find cameras shows devices that are not already configured, matching saved device
 identity and addresses. To show the same stream twice, open **Cameras → Clone**
 or **Edit camera → Clone camera**. The copy gets a separate tile, a distinct name,

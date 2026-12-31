@@ -28,3 +28,11 @@ export const checkOnvif = (id: string) => invoke<PtzCapabilities>('check_onvif',
 export const movePtz = (id: string, session: string, profile: string, direction: PtzDirection) => invoke<void>('ptz_move', { id, session, profile, direction });
 export const stopPtz = (id: string, session: string, profile: string) => invoke<void>('ptz_stop', { id, session, profile });
 export const releasePtz = (id: string, session: string) => invoke<void>('ptz_release', { id, session });
+
+import type { Coordinates } from '../../../../packages/ipc-types/Coordinates';
+export const saveCameraLocation = (id: string, location: Coordinates | null) => invoke<void>('save_camera_location', { id, location });
+
+import type { MapConfiguration } from '../../../../packages/ipc-types/MapConfiguration';
+import type { MapPreferences } from '../../../../packages/ipc-types/MapPreferences';
+export const getMapConfiguration = () => invoke<MapConfiguration>('map_configuration');
+export const saveMapConfiguration = (preferences: MapPreferences) => invoke<void>('save_map_configuration', { preferences });

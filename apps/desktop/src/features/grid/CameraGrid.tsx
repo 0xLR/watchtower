@@ -6,6 +6,7 @@ import { PtzPanel } from '../ptz/PtzPanel';
 
 type GridCamera = { id: string; name: string; host: string; media_engine?: string | null };
 type GridProps = {
+  focus?: { id: string };
   cameras: GridCamera[]; layout: Layout; paused: boolean; substreams: boolean;
   playback: (id: string, main: boolean) => Promise<Playback>;
   onReorder: (ids: string[]) => void; onEdit: (id: string) => void;
@@ -27,12 +28,13 @@ function CameraTile({ camera, expanded, paused, main, playback, onState, onExpan
 }
 export function CameraGrid(props: GridProps) {
   const [expanded, setExpanded] = useState<string | null>(null);
+  useEffect(() => { if (props.focus) setExpanded(props.focus.id); }, [props.focus]);
   const [dragged, setDragged] = useState<string>();
   useEffect(() => {
     const key = (event: KeyboardEvent) => { if (event.key === 'Escape' && !document.querySelector('dialog[open]')) setExpanded(null); };
     window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key);
   }, []);
-  useEffect(() => { if (!props.cameras.some(c => c.id === expanded)) setExpanded(null); }, [props.cameras, expanded]);
+  useEffect(() => { if (expanded && !props.cameras.some(c => c.id === expanded)) setExpanded(null); }, [props.cameras, expanded]);
   const cameras = expanded ? props.cameras.filter(c => c.id === expanded) : props.cameras;
   return <section aria-label="Live camera grid" className={`camera-grid ${expanded ? 'expanded-grid' : ''}`} style={{ '--columns': expanded ? 1 : columnsFor(props.cameras.length, props.layout) } as CSSProperties}>
     {expanded && <button className="button return-grid" onClick={() => setExpanded(null)}>← Return to grid <kbd>Esc</kbd></button>}

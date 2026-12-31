@@ -13,6 +13,7 @@
     "windows": [
       {
         "title": "Watchtower",
+        "userAgent": "Watchtower/0.2 (desktop camera monitor; dev.watchtower.desktop)",
         "width": 1280,
         "height": 800,
         "minWidth": 800,
@@ -20,7 +21,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost http://127.0.0.1:* ws://127.0.0.1:*; media-src 'self' blob: http://127.0.0.1:*; img-src 'self' asset: http://asset.localhost; worker-src 'self' blob:"
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost http://127.0.0.1:* ws://127.0.0.1:*; media-src 'self' blob: http://127.0.0.1:*; img-src 'self' asset: http://asset.localhost https://tile.openstreetmap.org https://basemap.nationalmap.gov; worker-src 'self' blob:"
     }
   },
   "bundle": {
