@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod cloning;
 mod commands;
 mod engines;
 mod logging;
@@ -41,6 +42,7 @@ fn main() {
             snapshot,
             test_camera,
             save_camera,
+            clone_camera,
             playback,
             delete_camera,
             reorder_cameras,

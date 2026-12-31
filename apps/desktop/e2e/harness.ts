@@ -26,11 +26,21 @@ mockIPC((command, args) => {
       if (!tested || payload.token !== 'connection-receipt') throw new Error('Test required');
       const view = makeCamera(cameras.length); view.camera.name = tested.name; view.camera.media_engine = tested.media_engine; cameras.push(view); tested = undefined; return view.camera.id;
     }
+    case 'clone_camera': {
+      if (new URL(location.href).searchParams.has('clone_error')) throw 'The OS credential store is unavailable or locked. Unlock it and try again.';
+      const source = cameras.find(view => view.camera.id === payload.id);
+      if (!source) throw 'Camera not found';
+      let number = 1; let name;
+      do { name = `${source.camera.name} (copy${number === 1 ? '' : ` ${number}`})`; number++; } while (cameras.some(view => view.camera.name === name));
+      const id = `clone-${crypto.randomUUID()}`;
+      cameras.push({ ...source, camera: { ...source.camera, id, name, sort_order: cameras.length }, identity: { ...source.identity, camera_id: id } });
+      return id;
+    }
     case 'delete_camera': cameras = cameras.filter(view => view.camera.id !== payload.id); return;
     case 'save_settings': settings = payload.settings as Settings; return;
     case 'reorder_cameras': cameras = (payload.ids as string[]).map(id => cameras.find(view => view.camera.id === id)!); return;
     case 'network_interfaces': return [{ id: 'test', name: 'Test Ethernet', address: '192.168.1.10', prefix: 24, virtual_hint: false }];
-    case 'scan_cameras': return { devices: new URL(location.href).searchParams.has('found') ? [{ host: '127.0.0.1', port: 8554, name: 'Discovered test', model: null, serial: null, mac: null, endpoint_uuid: null, onvif_port: null }] : [], warnings: [] };
+    case 'scan_cameras': return { devices: new URL(location.href).searchParams.has('found') && !cameras.some(view => view.camera.host === '127.0.0.1') ? [{ host: '127.0.0.1', port: 8554, name: 'Discovered test', model: null, serial: null, mac: null, endpoint_uuid: null, onvif_port: null }] : [], warnings: [] };
     case 'plugin:window|is_minimized': return minimized;
     case 'plugin:window|is_visible': return true;
     case 'plugin:event|listen': return 1;

@@ -191,3 +191,31 @@ success, signing, clean-machine installation, or CI execution is claimed.
   pipe could not be connected after the documented retry/reset sequence. These
   automated results use synthetic RTSP cameras and Chromium; the user's actual
   home cameras and Windows WebView2 still require a retry in the rebuilt app.
+
+## Discovery filtering and camera cloning, 2026-12-30
+
+- Five pure matching tests cover saved addresses, moved MAC/UUID/serial identities,
+  service-port differences, unknown/conflicting devices, canonical hostnames and
+  IPv6, and blank identity values. The existing identity/recovery suite still
+  passes, including quiet rediscovery at the saved address.
+- Three pure clone tests verify copied connection/identity data, fresh IDs,
+  append order, distinct names, case-insensitive collisions, and the 120-byte
+  UTF-8 name limit. Four backend tests use in-memory secrets and SQLite to verify
+  independent credentials, offline cloning, missing sources, credential-store
+  failure, credential-free copies, sanitized snapshots, and new-secret cleanup
+  after database failure.
+- Four focused Playwright checks pass for hidden discovery results, Clone from
+  Cameras, Clone from editing the saved camera rather than unsaved values,
+  repeated clone names, independent removal, and actionable clone errors. The
+  previous advertised-name/port discovery setup check also passes.
+- The Clone/remove browser flow also passes with the real synthetic Retina
+  gateway: both videos advance, and removing the copy leaves the original tile.
+  Camera management in this browser harness uses mock IPC; credential copying
+  and persistence are covered separately by the Rust backend tests above.
+- Workspace Rust tests, eleven frontend tests, TypeScript/ESLint, workspace
+  Clippy, formatting, and whitespace checks pass. No dependencies or migrations
+  were added; the standard build remains Retina-only.
+- The running executable was preserved as a timestamped `before-clone` backup
+  before rebuilding the usual release path. No user camera configurations or
+  real keychain entries were changed by verification. Loading the new backend
+  requires fully closing the old app and reopening the rebuilt executable.

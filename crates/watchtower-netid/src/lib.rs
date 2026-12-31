@@ -17,6 +17,7 @@ fn canonical(value: &str) -> String {
 }
 fn same(a: &Option<String>, b: &Option<String>, mac: bool) -> Option<bool> {
     match (a, b) {
+        (Some(a), Some(b)) if a.trim().is_empty() || b.trim().is_empty() => None,
         (Some(a), Some(b)) => Some(if mac {
             match (
                 watchtower_discovery::normalize_mac(a),
@@ -30,6 +31,27 @@ fn same(a: &Option<String>, b: &Option<String>, mac: bool) -> Option<bool> {
         }),
         _ => None,
     }
+}
+/// Discovery is an add-new list. Prefer stable identity and fall back to the
+/// saved host only when the available identity evidence does not contradict it.
+pub fn is_configured_device(device: &ObservedDevice, saved: &[(Camera, CameraIdentity)]) -> bool {
+    fn host(value: &str) -> String {
+        let value = value.trim().trim_matches(['[', ']']);
+        value
+            .parse::<std::net::IpAddr>()
+            .map(|ip| ip.to_string())
+            .unwrap_or_else(|_| value.trim_end_matches('.').to_ascii_lowercase())
+    }
+    saved.iter().any(|(camera, identity)| {
+        let evidence = [
+            same(&identity.mac, &device.mac, true),
+            same(&identity.onvif_endpoint_uuid, &device.endpoint_uuid, false),
+            same(&identity.serial, &device.serial, false),
+        ];
+        !evidence.contains(&Some(false))
+            && (evidence.contains(&Some(true))
+                || !device.host.is_empty() && host(&camera.host) == host(&device.host))
+    })
 }
 pub fn match_identity(identity: &CameraIdentity, observed: &[ObservedDevice]) -> Decision {
     if identity.mac.is_none() && identity.onvif_endpoint_uuid.is_none() && identity.serial.is_none()

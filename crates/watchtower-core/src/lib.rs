@@ -50,3 +50,5 @@ pub trait StreamBackend: Send + Sync {
 }
 mod camera;
 pub use camera::*;
+mod cloning;
+pub use cloning::cloned_configuration;

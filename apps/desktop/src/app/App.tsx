@@ -4,7 +4,7 @@ import { DiscoveryPanel } from '../features/discovery/DiscoveryPanel';
 import type { ObservedDevice } from '../../../../packages/ipc-types/ObservedDevice';
 import { useCallback, useEffect, useState } from 'react';
 import type { AppSnapshot } from '../../../../packages/ipc-types/AppSnapshot';
-import { getSnapshot, message, playback, reportPlayerState, reorderCameras, saveSettings } from '../lib/client';
+import { cloneCamera, getSnapshot, message, playback, reportPlayerState, reorderCameras, saveSettings } from '../lib/client';
 import { CameraGrid } from '../features/grid/CameraGrid';
 import type { Layout } from '../features/grid/layout';
 import { CameraForm } from '../features/cameras/CameraForm';
@@ -20,6 +20,8 @@ export function App() {
   const [snapshot, setSnapshot] = useState<AppSnapshot>();
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [cloning, setCloning] = useState<string>();
+  const [cloneError, setCloneError] = useState('');
   const [panel, setPanel] = useState<'add' | 'settings' | 'cameras' | string>();
   const [statuses, setStatuses] = useState<Record<string, PlayerState>>({});
   const [clock, setClock] = useState('');
@@ -36,6 +38,11 @@ export function App() {
   }, [refresh]);
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(''), 10000); return () => clearTimeout(timer); }, [notice]);
   const changed = () => { setPanel(undefined); setNotice('Camera configuration updated.'); void refresh(); };
+  const cloned = () => { setPanel(undefined); setNotice('Camera cloned.'); void refresh(); };
+  const clone = async (id: string) => {
+    setCloning(id); setCloneError('');
+    try { await cloneCamera(id); cloned(); } catch (error) { setCloneError(message(error)); } finally { setCloning(undefined); }
+  };
   const state = useCallback((id: string, value: PlayerState, main: boolean) => { setStatuses(old => old[id] === value ? old : { ...old, [id]: value }); void reportPlayerState(id, main, value === 'paused' ? 'idle' : value).catch(() => {}); }, []);
   const reorder = async (ids: string[]) => { try { await reorderCameras(ids); await refresh(); } catch (error) { setError(message(error)); } };
   const layout = async (value: Layout) => { if (!snapshot) return; try { await saveSettings({ ...snapshot.settings, layout: value }); await refresh(); } catch (error) { setError(message(error)); } };
@@ -43,7 +50,7 @@ export function App() {
   const count = snapshot?.cameras.length ?? 0;
   const live = snapshot?.cameras.filter(view => statuses[view.camera.id] === 'live').length ?? 0;
   return <EngineAvailability.Provider value={snapshot?.available_engines ?? ['retina']}><div className="shell">
-    <header className="topbar"><div className="wordmark">WATCHTOWER<span>LOCAL CAMERA MONITOR</span></div><div className="header-readouts"><Readout label="LIVE" value={`${String(live).padStart(2, '0')} / ${String(count).padStart(2, '0')}`} /><Readout label="LOCAL TIME" value={clock || '—'} /></div><nav aria-label="Configuration"><button className="text-button" onClick={() => setPanel('cameras')}>Cameras</button><button className="text-button" onClick={() => setPanel('settings')}>Settings</button></nav></header>
+    <header className="topbar"><div className="wordmark">WATCHTOWER<span>LOCAL CAMERA MONITOR</span></div><div className="header-readouts"><Readout label="LIVE" value={`${String(live).padStart(2, '0')} / ${String(count).padStart(2, '0')}`} /><Readout label="LOCAL TIME" value={clock || '—'} /></div><nav aria-label="Configuration"><button className="text-button" onClick={() => { setCloneError(''); setPanel('cameras'); }}>Cameras</button><button className="text-button" onClick={() => setPanel('settings')}>Settings</button></nav></header>
     <main><div className="section-heading"><div><p className="eyebrow">MONITOR / 01</p><h1>Live view</h1></div><div className="toolbar"><label className="layout-select">Layout<select aria-label="Grid layout" value={snapshot?.settings.layout ?? 'auto'} onChange={e => void layout(e.target.value as Layout)}><option value="auto">Fit to count</option><option value="1">1 column</option><option value="2">2 × 2</option><option value="3">3 × 3</option><option value="4">4 × 4</option></select></label><Button onClick={() => setPanel('discovery')}>Find cameras</Button><Button onClick={() => { setDiscovered(undefined); setPanel('add'); }}>+ Add camera</Button></div></div>
       {error && <div className="banner error-line" role="alert">{error}<button className="text-button" onClick={() => void refresh()}>Retry</button></div>}
       {snapshot?.warning && <p className="banner error-line" role="alert">{snapshot.warning}</p>}
@@ -52,10 +59,10 @@ export function App() {
     </main>
     <footer><span>WATCHTOWER / 0.2.0</span><span>{paused ? 'PLAYBACK PAUSED' : 'LOCAL ONLY'}</span></footer>
     {panel && <Dialog title={panel === 'add' ? 'Add camera' : panel === 'discovery' ? 'Find cameras' : panel === 'settings' ? 'Settings' : panel === 'cameras' ? 'Your cameras' : 'Edit camera'} onClose={() => setPanel(undefined)}>
-      {(panel === 'add' || edit) && <CameraForm key={edit?.camera.id ?? discovered?.host ?? 'new'} initialHost={discovered ? `${discovered.host}:${discovered.port || 554}` : undefined} initialName={discovered?.name ?? discovered?.model ?? undefined} discovered={!!discovered?.endpoint_uuid} camera={edit?.camera} onSaved={changed} onCancel={() => setPanel(undefined)} />}
+      {(panel === 'add' || edit) && <CameraForm key={edit?.camera.id ?? discovered?.host ?? 'new'} initialHost={discovered ? `${discovered.host}:${discovered.port || 554}` : undefined} initialName={discovered?.name ?? discovered?.model ?? undefined} discovered={!!discovered?.endpoint_uuid} camera={edit?.camera} onSaved={changed} onCloned={cloned} onCancel={() => setPanel(undefined)} />}
       {panel === 'discovery' && snapshot && <DiscoveryPanel settings={snapshot.settings} onAdd={device => { setDiscovered(device); setPanel('add'); }} />}
       {panel === 'settings' && snapshot && <SettingsForm settings={snapshot.settings} onSaved={() => { setPanel(undefined); void refresh(); }} />}
-      {panel === 'cameras' && <div className="stack">{count === 0 && <p className="supporting">No cameras configured.</p>}{snapshot?.cameras.map(view => <div className="camera-list-row" key={view.camera.id}><div><strong>{view.camera.name}</strong><p>{view.camera.host}:{view.camera.port}</p><span className="field-help">{view.tracking ? 'Address tracking enabled' : view.camera.is_local ? view.identity.mac || view.identity.onvif_endpoint_uuid || view.identity.serial ? 'Choose a camera network in Settings to enable address tracking' : 'Address tracking unavailable: no stable identity found' : 'Remote host: address tracking off'}</span></div><Button onClick={() => setPanel(view.camera.id)}>Edit</Button></div>)}<Button onClick={() => { setDiscovered(undefined); setPanel('add'); }}>+ Add camera</Button></div>}
+      {panel === 'cameras' && <div className="stack">{cloneError && <p className="error-line" role="alert">{cloneError}</p>}{count === 0 && <p className="supporting">No cameras configured.</p>}{snapshot?.cameras.map(view => <div className="camera-list-row" key={view.camera.id}><div><strong>{view.camera.name}</strong><p>{view.camera.host}:{view.camera.port}</p><span className="field-help">{view.tracking ? 'Address tracking enabled' : view.camera.is_local ? view.identity.mac || view.identity.onvif_endpoint_uuid || view.identity.serial ? 'Choose a camera network in Settings to enable address tracking' : 'Address tracking unavailable: no stable identity found' : 'Remote host: address tracking off'}</span></div><div className="actions"><Button disabled={!!cloning} onClick={() => setPanel(view.camera.id)}>Edit</Button><Button disabled={!!cloning} aria-label={`Clone ${view.camera.name}`} onClick={() => void clone(view.camera.id)}>{cloning === view.camera.id ? 'Cloning…' : 'Clone'}</Button></div></div>)}<Button onClick={() => { setDiscovered(undefined); setPanel('add'); }}>+ Add camera</Button></div>}
     </Dialog>}
   </div></EngineAvailability.Provider>;
 }

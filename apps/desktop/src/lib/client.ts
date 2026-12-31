@@ -9,6 +9,7 @@ export const getAppInfo = () => invoke<AppInfo>('app_info');
 export const getSnapshot = () => invoke<AppSnapshot>('snapshot');
 export const testCamera = (input: CameraInput) => invoke<string>('test_camera', { input });
 export const saveCamera = (token: string) => invoke<string>('save_camera', { token });
+export const cloneCamera = (id: string) => invoke<string>('clone_camera', { id });
 export const deleteCamera = (id: string) => invoke<void>('delete_camera', { id });
 export const playback = (id: string, main: boolean) => invoke<Playback>('playback', { id, main });
 export const reorderCameras = (ids: string[]) => invoke<void>('reorder_cameras', { ids });

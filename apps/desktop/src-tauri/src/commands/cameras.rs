@@ -19,6 +19,10 @@ pub async fn save_camera(state: State<'_, Arc<AppState>>, token: String) -> Resu
     state.save_camera(&token).await
 }
 #[tauri::command]
+pub async fn clone_camera(state: State<'_, Arc<AppState>>, id: String) -> Result<String, String> {
+    state.clone_camera(&id).await
+}
+#[tauri::command]
 pub async fn playback(
     state: State<'_, Arc<AppState>>,
     id: String,

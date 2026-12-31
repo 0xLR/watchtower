@@ -18,13 +18,25 @@ pub async fn scan_cameras(
         .scan_lock
         .try_lock()
         .map_err(|_| "A network scan is already running")?;
-    let result = tokio::time::timeout(
+    let mut result = tokio::time::timeout(
         std::time::Duration::from_secs(55),
         watchtower_discovery::LocalNetwork.discover(&interfaces, sweep),
     )
     .await
     .map_err(|_| "Scan timed out. Try selecting fewer interfaces.")??;
     *state.observations.write().await = result.devices.clone();
+    let mut saved = Vec::new();
+    for camera in state.store.cameras().await.map_err(|e| e.to_string())? {
+        let identity = state
+            .store
+            .identity(&camera.id)
+            .await
+            .map_err(|e| e.to_string())?;
+        saved.push((camera, identity));
+    }
+    result
+        .devices
+        .retain(|device| !watchtower_netid::is_configured_device(device, &saved));
     Ok(result)
 }
 pub async fn capture_identity(

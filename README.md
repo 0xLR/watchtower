@@ -30,6 +30,12 @@ views use the main stream. Drag tiles or use their arrow controls to reorder.
 Choose one to four columns or fit-to-count; additional cameras remain scrollable.
 Playback pauses when the window is hidden or minimized.
 
+Find cameras shows devices that are not already configured, matching saved device
+identity and addresses. To show the same stream twice, open **Cameras → Clone**
+or **Edit camera → Clone camera**. The copy gets a separate tile, a distinct name,
+and its own saved credential entry. Cloning uses saved settings; unsaved edits
+are not copied. Rename, edit, or remove either tile independently.
+
 Choose a default **Media engine** in Settings, or override it while adding/editing
 a camera. **Retina** is the native Rust H.264/WebRTC engine and starts no helper
 executable. **go2rtc** supports WebRTC/MSE/HLS; **MediaMTX** supports WebRTC/HLS.
