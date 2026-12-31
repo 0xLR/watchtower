@@ -17,10 +17,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .and_then(|bytes| serde_json::from_slice(&bytes).map_err(std::io::Error::other))
         })
         .transpose()?;
-    for (id, path) in [
+    let audio = std::env::var("WATCHTOWER_TEST_AUDIO").as_deref() == Ok("1");
+    let mut fixtures = vec![
         ("fixture_main", "watchtower-test"),
         ("fixture_sub", "watchtower-sub"),
-    ] {
+    ];
+    if audio {
+        fixtures.push(("fixture_unsupported", "watchtower-unsupported"));
+    }
+    for (id, path) in fixtures {
         let source = saved
             .as_ref()
             .and_then(|sources| sources.first())
@@ -45,7 +50,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     std::fs::write(
         &path,
         serde_json::to_vec(
-            &serde_json::json!({"main":media.playback("fixture_main"),"sub":media.playback("fixture_sub")}),
+            &serde_json::json!({"main":media.playback("fixture_main"),"sub":media.playback("fixture_sub"),"unsupported":audio.then(|| media.playback("fixture_unsupported"))}),
         )?,
     )?;
     println!("Synthetic camera gateway ready");

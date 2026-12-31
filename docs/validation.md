@@ -398,3 +398,52 @@ fail. The separate Save name action remains for keeping connection drafts unsave
 
 The corrected primary-save executable and both installers rebuilt successfully;
 installer SHA256 checksums were refreshed.
+
+
+## Native PCMA camera audio, 2026-12-31
+
+User-provided VLC codec details identified G.711 A-law/PCMA at 8 kHz. The user
+explicitly authorized native audio implementation. Retina selects compatible mono
+PCMA alongside H.264 in the shared RTSP session; the native WHEP bridge forwards
+encoded audio on its own track with bounded timing and RTCP. Audio is receive-only.
+
+- Four tests-first native audio tests cover PCMA format selection, encoded-sample
+  duration, bounded timestamp gaps and client receive capability checks.
+- The shared-reader PCMA fixture test receives both audio and video and verifies
+  that an additional viewer keeps the same reader. Native lifecycle/recovery tests
+  pass with PCMA fixtures, including startup where audio arrives before video and
+  a fresh-video connection test must not open a second RTSP connection.
+- The browser audio test uses local diagnostic white noise encoded as PCMA, a
+  video-only stream and an AAC stream. It verifies decoded audio samples and
+  nonzero audio energy after Listen, both tracks retained on one MediaStream,
+  muted defaults, volume changes, one audible camera, explicit Mute, clear
+  unavailable/unsupported states and re-muting after expansion/map switching.
+  Listen/Mute/volume do not create new peer connections. No camera recordings,
+  microphone permissions or copyrighted music are used.
+- Workspace tests, strict Clippy and the initial 27 standard browser regressions
+  pass (six fixture-specific checks skipped in the standard run). The additional
+  off-screen watchdog test brings frontend unit tests to 19, all passing with
+  TypeScript/ESLint. The frame watchdog now uses clock progress off-screen and
+  frame progress on-screen, retaining visible frozen-picture recovery.
+- The expanded native-audio screenshot was visually inspected. ADR 0013 records
+  API/codec selection, timing, receive-only behavior and scope. No new dependency,
+  schema migration, transcoder, runtime FFmpeg or optional engine executable is
+  introduced. AAC/PCMU and other codecs, talkback, recording and audio mixing are
+  not included. If a substream has no audio, expand to check the main stream.
+
+Windows native speaker output and physical-camera sound remain user verification;
+this evidence confirms browser decoding and controls with synthetic streams.
+macOS/Linux native audio playback and precise physical-camera A/V sync remain
+platform/hardware checks. Public/system volume and mute settings were not changed.
+
+All five native fixture lifecycle/recovery checks pass with PCMA enabled. All four
+focused live browser checks pass: PCMA decoding/controls, visible frozen-picture
+recovery, nine visible cameras decoding for a full minute with RTCP reports, and
+off-screen held frame counters without spurious renegotiation. The audio-first
+startup and off-screen renderer cases were reproduced and fixed before release.
+
+The final sustained-audio browser check passes: decoded samples, received packets
+and audio energy each advance across three consecutive eight-second intervals.
+The release executable, MSI and NSIS installers built successfully with the default
+Retina-only profile; installer SHA256 checksums were refreshed. No go2rtc or
+MediaMTX executable is bundled.

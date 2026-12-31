@@ -33,3 +33,7 @@ see `plan.md` section 12 for acceptance criteria and scope.
 | M11 | Implemented; online tiles opt-in, no key | Street-map/satellite switching |
 | M12 | Implemented | Global camera map |
 | M13 | Planned | Named locations with drawn perimeters and camera associations |
+
+User-authorized native audio follow-up: PCMA (8 kHz mono) camera listening,
+Listen/Mute/volume controls and one audible camera. ADR 0013 records scope and
+verification. M8 saved views and M13 perimeters remain planned.

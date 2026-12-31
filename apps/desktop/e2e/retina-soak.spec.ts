@@ -37,6 +37,8 @@ test('native grid stays decoded and receives RTCP reports beyond startup', async
       constructor(config?: RTCConfiguration) { super(config); peers.push(this); }
     };
   });
+  // Keep every tile visible when asserting presented-frame counters.
+  await page.setViewportSize({ width: 1440, height: 1600 });
   await page.goto('/e2e/harness.html?count=9');
   await expect(page.locator('.video-readout')).toHaveCount(9, { timeout: 30000 });
   const initialNegotiations = negotiations;
@@ -61,4 +63,29 @@ test('native grid stays decoded and receives RTCP reports beyond startup', async
   });
   expect(reports).toHaveLength(9);
   expect(reports.every(count => count > 0)).toBe(true);
+});
+
+test('native off-screen video does not reconnect for intentionally held frame counters', async ({ page }) => {
+  test.skip(process.env.WATCHTOWER_TEST_ENGINE !== 'retina' || !process.env.WATCHTOWER_REAL_MEDIA, 'Requires native RTSP fixture');
+  test.setTimeout(50000);
+  let negotiations = 0;
+  page.on('request', request => { if (request.method() === 'POST' && request.url().endsWith('/whep')) negotiations++; });
+  await page.goto('/e2e/harness.html?count=1');
+  await expect(page.locator('.video-readout')).toHaveCount(1, { timeout: 25000 });
+  const before = negotiations;
+  await page.locator('.camera-tile video').evaluate(node => {
+    const video = node as HTMLVideoElement; const quality = video.getVideoPlaybackQuality();
+    Object.defineProperty(video, 'getVideoPlaybackQuality', { configurable: true, value: () => quality });
+    Object.defineProperty(video, 'currentTime', { configurable: true, get: () => performance.now() / 1000 });
+    (document.querySelector('.camera-grid') as HTMLElement).style.marginTop = '2000px';
+  });
+  await page.waitForTimeout(16000);
+  expect(negotiations).toBe(before);
+  await expect(page.locator('.video-readout')).toHaveCount(1);
+  await page.locator('.camera-tile video').evaluate(node => {
+    Reflect.deleteProperty(node, 'getVideoPlaybackQuality'); Reflect.deleteProperty(node, 'currentTime');
+    (document.querySelector('.camera-grid') as HTMLElement).style.marginTop = '';
+  });
+  const frames = await page.locator('video').evaluate(node => (node as HTMLVideoElement).getVideoPlaybackQuality().totalVideoFrames);
+  await expect.poll(() => page.locator('video').evaluate(node => (node as HTMLVideoElement).getVideoPlaybackQuality().totalVideoFrames)).toBeGreaterThan(frames);
 });

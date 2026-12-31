@@ -163,7 +163,7 @@ impl AppState {
         let warning = self.media.as_ref().err().cloned().or_else(|| {
                 let unavailable = crate::engines::effective(settings.media_engine) != settings.media_engine
                     || views.iter().any(|view| view.camera.media_engine.is_some_and(|engine| crate::engines::effective(engine) != engine));
-                unavailable.then(|| "A saved media engine is not included in this build. Using Retina; saved engine preferences are preserved. Retina supports H.264 video only.".into())
+                unavailable.then(|| "A saved media engine is not included in this build. Using Retina; saved engine preferences are preserved. Retina supports H.264 video and PCMA audio (8 kHz mono).".into())
             });
         Ok(AppSnapshot {
             available_engines: crate::engines::available(),

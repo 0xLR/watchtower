@@ -10,5 +10,5 @@ export function EnginePicker({ value, onChange, inherit = false, disabled = fals
     {available.includes('go2rtc') && <option value="go2rtc">go2rtc — WebRTC / MSE / HLS</option>}
     {available.includes('mediamtx') && <option value="mediamtx">MediaMTX — WebRTC / HLS</option>}
     {unavailable && <option value={value} disabled>{value} — not included; using Retina</option>}
-  </select></label><p className="field-help">Retina runs inside Watchtower and currently supports H.264 video. Camera overrides take priority over the default. Optional engines appear when included in this build.</p></div>;
+  </select></label><p className="field-help">Retina runs inside Watchtower and supports H.264 video and PCMA audio (8 kHz mono). Camera overrides take priority over the default. Optional engines appear when included in this build.</p></div>;
 }

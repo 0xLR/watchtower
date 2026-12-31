@@ -250,3 +250,5 @@ impl Backend for go2rtc::Media {
         self.simulate_crash().await
     }
 }
+
+mod native_audio;

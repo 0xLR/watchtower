@@ -43,6 +43,18 @@ and credential-bearing URLs remain masked. Closing an existing camera editor
 with unsaved changes asks whether to discard them or keep editing. Clone edits
 apply independently from their source camera.
 
+Camera tiles have **Listen / Mute** and **Volume** controls. Playback starts muted;
+listening to another camera mutes the previous one. Expanding/collapsing a camera,
+hiding/minimizing the window, or switching to Map clears the listening selection.
+
+The native Retina engine supports **G.711 A-law / PCMA, 8 kHz, mono** audio without
+transcoding or helper executables. Missing or unsupported tracks are shown in the
+audio toolbar while video continues. If a substream has no audio, expand the
+camera to check its main stream. AAC, PCMU and other audio codecs are not included
+in this first native-audio implementation. This is receive-only listening, with
+no microphone access, talkback or recording. Legacy MSE/HLS player audio controls
+remain unavailable in this pass; WHEP negotiates receive-only audio tracks.
+
 Expand a camera to see PTZ controls beside its video. Availability is checked
 automatically; unsupported controls stay visible but greyed out. Tap an enabled
 arrow for a short pan/tilt nudge, or use zoom if the camera advertises it.

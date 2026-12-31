@@ -305,3 +305,11 @@ connection edits still require a fresh successful test. The editor preserves
 masked passwords/URLs and independent clone changes, explains each save action,
 and guards existing-camera drafts against accidental drawer dismissal. ADR 0012
 records validation, stale-name checks and metadata-only persistence.
+
+
+Native audio follow-up (2026-12-31, user-authorized): receive-only PCMA/G.711 A-law
+8 kHz mono passthrough through Retina/WebRTC, per-camera Listen/Mute/volume with
+one audible camera, clear unsupported/no-audio states and muted launch defaults.
+Reuse shared RTSP sessions; no audio transcoding, helper executables, microphone,
+talkback or recording. ADR 0013 records codec/timing and UI decisions. M8 and M13
+remain queued.

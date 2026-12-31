@@ -1,5 +1,8 @@
-//! Native RTSP/H.264 to WebRTC. No transcoding, helper executable or source files.
+//! Native RTSP/H.264 + optional PCMA to WebRTC. No transcoding, helper executable or source files.
+use crate::native_audio::{pcma_duration, supports_pcma, AudioAvailability};
 use crate::{Backend, MediaError};
+#[path = "native_peer.rs"]
+mod peer;
 use axum::{
     extract::{Path, State},
     http::{HeaderMap, StatusCode},
@@ -9,6 +12,7 @@ use axum::{
 };
 use bytes::Bytes;
 use futures_util::StreamExt;
+use peer::create_peer;
 use retina::{
     client::{Credentials, Demuxed, Session, SessionOptions, SetupOptions},
     codec::{CodecItem, FrameFormat},
@@ -27,21 +31,7 @@ use tokio::{
     time::timeout,
 };
 use watchtower_core::{MediaEngine, Playback, StreamBackend, StreamStatus};
-use webrtc::{
-    api::{
-        interceptor_registry::register_default_interceptors, media_engine::MediaEngine as RtcMedia,
-        setting_engine::SettingEngine, APIBuilder,
-    },
-    ice::{mdns::MulticastDnsMode, network_type::NetworkType},
-    interceptor::registry::Registry,
-    media::Sample,
-    peer_connection::{
-        configuration::RTCConfiguration, peer_connection_state::RTCPeerConnectionState,
-        sdp::session_description::RTCSessionDescription, RTCPeerConnection,
-    },
-    rtp_transceiver::rtp_codec::RTCRtpCodecCapability,
-    track::track_local::{track_local_static_sample::TrackLocalStaticSample, TrackLocal},
-};
+use webrtc::peer_connection::RTCPeerConnection;
 
 #[derive(Clone)]
 struct Frame {
@@ -49,9 +39,11 @@ struct Frame {
     ticks: i64,
     key: bool,
     generation: u64,
+    audio: bool,
 }
 struct Source {
     url: String,
+    audio: watch::Sender<Option<AudioAvailability>>,
     frames: broadcast::Sender<Frame>,
     reader: Mutex<Option<JoinHandle<()>>>,
     bytes: AtomicU64,
@@ -59,10 +51,12 @@ struct Source {
 }
 impl Source {
     fn new(url: &str) -> Self {
-        let (frames, _) = broadcast::channel(32);
+        let (frames, _) = broadcast::channel(256);
+        let (audio, _) = watch::channel(None);
         let (cancelled, _) = watch::channel(false);
         Self {
             url: url.into(),
+            audio,
             frames,
             reader: Mutex::new(None),
             bytes: AtomicU64::new(0),
@@ -86,7 +80,9 @@ impl Source {
                         _ = cancel.changed() => break,
                         opened = timeout(Duration::from_secs(12), open(&source.url)) => opened,
                     };
-                    if let Ok(Ok(mut session)) = opened {
+                    if let Ok(Ok(opened)) = opened {
+                        source.audio.send_replace(Some(opened.audio));
+                        let mut session = opened.session;
                         generation = generation.wrapping_add(1);
                         // Keep this deadline outside select: the idle tick must not
                         // reset it when the camera stops supplying video.
@@ -104,7 +100,12 @@ impl Source {
                                         let key = frame.is_random_access_point();
                                         let data = Bytes::from(frame.into_data());
                                         source.bytes.fetch_add(data.len() as u64, Ordering::Relaxed);
-                                        let _ = source.frames.send(Frame { data, ticks, key, generation });
+                                        let _ = source.frames.send(Frame { data, ticks, key, generation, audio: false });
+                                    },
+                                    Some(Ok(CodecItem::AudioFrame(frame))) => {
+                                        if pcma_duration(frame.data().len()).is_some() {
+                                            let _ = source.frames.send(Frame { data: Bytes::copy_from_slice(frame.data()), ticks: frame.timestamp().elapsed(), key: false, generation, audio: true });
+                                        }
                                     },
                                     Some(Ok(_)) => {},
                                     _ => break,
@@ -130,7 +131,11 @@ impl Source {
         }
     }
 }
-async fn open(source: &str) -> Result<Demuxed, MediaError> {
+struct Opened {
+    session: Demuxed,
+    audio: AudioAvailability,
+}
+async fn open(source: &str) -> Result<Opened, MediaError> {
     let mut url = url::Url::parse(source).map_err(|_| MediaError::Connection)?;
     let decode = |value: &str| {
         percent_encoding::percent_decode_str(value)
@@ -161,6 +166,25 @@ async fn open(source: &str) -> Result<Demuxed, MediaError> {
         .iter()
         .position(|s| s.media() == "video" && s.encoding_name() == "h264")
         .ok_or(MediaError::Unsupported)?;
+    let audio = session.streams().iter().position(|stream| {
+        stream.media() == "audio"
+            && supports_pcma(
+                stream.encoding_name(),
+                stream.clock_rate_hz(),
+                stream.channels().map(|value| value.get()),
+            )
+    });
+    let mut availability = if audio.is_some() {
+        AudioAvailability::Pcma
+    } else if session
+        .streams()
+        .iter()
+        .any(|stream| stream.media() == "audio")
+    {
+        AudioAvailability::Unsupported
+    } else {
+        AudioAvailability::None
+    };
     session
         .setup(
             video,
@@ -168,12 +192,28 @@ async fn open(source: &str) -> Result<Demuxed, MediaError> {
         )
         .await
         .map_err(|_| MediaError::SetupRejected)?;
-    session
+    if let Some(audio) = audio {
+        if session
+            .setup(
+                audio,
+                SetupOptions::default().frame_format(FrameFormat::SIMPLE),
+            )
+            .await
+            .is_err()
+        {
+            availability = AudioAvailability::Unavailable;
+        }
+    }
+    let session = session
         .play(Default::default())
         .await
         .map_err(|_| MediaError::Connection)?
         .demuxed()
-        .map_err(|_| MediaError::Connection)
+        .map_err(|_| MediaError::Connection)?;
+    Ok(Opened {
+        session,
+        audio: availability,
+    })
 }
 struct Peer {
     pc: Arc<RTCPeerConnection>,
@@ -241,7 +281,10 @@ fn cors(mut response: Response, headers: &HeaderMap) -> Response {
     for (key, value) in [
         ("access-control-allow-methods", "POST, DELETE, OPTIONS"),
         ("access-control-allow-headers", "Content-Type"),
-        ("access-control-expose-headers", "Location"),
+        (
+            "access-control-expose-headers",
+            "Location, X-Watchtower-Audio",
+        ),
         ("cache-control", "no-store"),
     ] {
         response
@@ -288,7 +331,7 @@ async fn offer(
     };
     let result = create_peer(shared.clone(), source, sdp).await;
     match result {
-        Ok((answer, id)) => {
+        Ok((answer, id, audio)) => {
             let mut response = (
                 StatusCode::CREATED,
                 [("content-type", "application/sdp")],
@@ -299,6 +342,9 @@ async fn offer(
                 "location",
                 format!("{}/sessions/{id}", shared.origin).parse().unwrap(),
             );
+            response
+                .headers_mut()
+                .insert("x-watchtower-audio", audio.header().parse().unwrap());
             cors(response, &headers)
         }
         Err(_) => cors(
@@ -306,96 +352,6 @@ async fn offer(
             &headers,
         ),
     }
-}
-async fn create_peer(
-    shared: Arc<Shared>,
-    source: Arc<Source>,
-    sdp: String,
-) -> Result<(String, String), MediaError> {
-    let mut media = RtcMedia::default();
-    media
-        .register_default_codecs()
-        .map_err(|_| MediaError::Connection)?;
-    let mut settings = SettingEngine::default();
-    settings.set_include_loopback_candidate(true);
-    settings.set_ip_filter(Box::new(|ip| ip.is_loopback()));
-    settings.set_network_types(vec![NetworkType::Udp4]);
-    settings.set_ice_multicast_dns_mode(MulticastDnsMode::Disabled);
-    settings.set_ice_timeouts(
-        Some(Duration::from_secs(3)),
-        Some(Duration::from_secs(5)),
-        Some(Duration::from_secs(1)),
-    );
-    let registry = register_default_interceptors(Registry::new(), &mut media)
-        .map_err(|_| MediaError::Connection)?;
-    let api = APIBuilder::new()
-        .with_interceptor_registry(registry)
-        .with_media_engine(media)
-        .with_setting_engine(settings)
-        .build();
-    let pc = Arc::new(
-        api.new_peer_connection(RTCConfiguration::default())
-            .await
-            .map_err(|_| MediaError::Connection)?,
-    );
-    let track = Arc::new(TrackLocalStaticSample::new(
-        RTCRtpCodecCapability {
-            mime_type: "video/H264".into(),
-            clock_rate: 90000,
-            sdp_fmtp_line: "level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f"
-                .into(),
-            ..Default::default()
-        },
-        "video".into(),
-        "watchtower".into(),
-    ));
-    let result=async {
-        let sender=pc.add_track(track.clone() as Arc<dyn TrackLocal+Send+Sync>).await.map_err(|_|MediaError::Connection)?;
-        pc.set_remote_description(RTCSessionDescription::offer(sdp).map_err(|_|MediaError::Connection)?).await.map_err(|_|MediaError::Connection)?;
-        let mut gathering=pc.gathering_complete_promise().await;
-        let answer=pc.create_answer(None).await.map_err(|_|MediaError::Connection)?;
-        pc.set_local_description(answer).await.map_err(|_|MediaError::Connection)?;
-        timeout(Duration::from_secs(5),gathering.recv()).await.map_err(|_|MediaError::Timeout)?;
-        let answer=pc.local_description().await.ok_or(MediaError::Connection)?.sdp;
-        let mut frames=source.subscribe().await;
-        let peer=pc.clone();let mut cancelled=shared.cancelled.subscribe();let mut source_cancelled=source.cancelled.subscribe();
-        let session_id=uuid::Uuid::new_v4().simple().to_string();let finished_id=session_id.clone();let weak=Arc::downgrade(&shared);
-        let task=tokio::spawn(async move {
-            let rtcp=tokio::spawn(async move{while sender.read_rtcp().await.is_ok(){}});
-            let mut previous=None;let mut key_required=true;let mut generation=None;let started=tokio::time::Instant::now();
-            let mut health=tokio::time::interval(Duration::from_secs(1));
-            loop {
-                tokio::select! {
-                    _=cancelled.changed()=>break,
-                    _=source_cancelled.changed()=>break,
-                    _=health.tick()=>{
-                        if matches!(peer.connection_state(),RTCPeerConnectionState::Closed|RTCPeerConnectionState::Failed|RTCPeerConnectionState::Disconnected)||started.elapsed()>Duration::from_secs(15)&&peer.connection_state()!=RTCPeerConnectionState::Connected {break;}
-                    },
-                    frame=frames.recv()=>match frame {
-                        Ok(frame)=>{
-                            if peer.connection_state()!=RTCPeerConnectionState::Connected {continue;}
-                            if generation != Some(frame.generation) {
-                                generation = Some(frame.generation); key_required = true; previous = None;
-                            }
-                            if key_required&&!frame.key{continue;}key_required=false;
-                            let duration=sample_duration(previous,frame.ticks);previous=Some(frame.ticks);
-                            if track.write_sample(&Sample{data:frame.data,duration,..Default::default()}).await.is_err(){break;}
-                        },
-                        Err(broadcast::error::RecvError::Lagged(_))=>{key_required=true;previous=None;},
-                        Err(_)=>break,
-                    }
-                }
-            }
-            rtcp.abort();let _=peer.close().await;
-            if let Some(shared)=weak.upgrade(){shared.peers.lock().await.remove(&finished_id);}
-        });
-        shared.peers.lock().await.insert(session_id.clone(),Peer{pc:pc.clone(),task});
-        Ok((answer,session_id))
-    }.await;
-    if result.is_err() {
-        let _ = pc.close().await;
-    }
-    result
 }
 fn sample_duration(previous: Option<i64>, current: i64) -> Duration {
     let ticks = previous
@@ -465,18 +421,26 @@ impl Backend for Native {
             .get(id)
             .cloned()
             .ok_or(MediaError::Connection)?;
-        if source.bytes.load(Ordering::Relaxed) > 0 && source.frames.receiver_count() > 0 {
+        // Audio may arrive before the first video frame. Reuse any subscribed
+        // reader, including one still starting, rather than opening a second RTSP session.
+        if source.frames.receiver_count() > 0 {
             // A camera may allow only one active RTSP session. Verify fresh
             // frames from the shared reader instead of opening another session.
             let mut frames = source.subscribe().await;
-            return timeout(Duration::from_secs(12), frames.recv())
-                .await
-                .map_err(|_| MediaError::Timeout)?
-                .map(|_| ())
-                .map_err(|_| MediaError::Connection);
+            return timeout(Duration::from_secs(12), async {
+                loop {
+                    match frames.recv().await {
+                        Ok(frame) if !frame.audio => return Ok(()),
+                        Ok(_) | Err(broadcast::error::RecvError::Lagged(_)) => {}
+                        Err(_) => return Err(MediaError::Connection),
+                    }
+                }
+            })
+            .await
+            .map_err(|_| MediaError::Timeout)?;
         }
         timeout(Duration::from_secs(12), async {
-            let mut session = open(&source.url).await?;
+            let mut session = open(&source.url).await?.session;
             while let Some(item) = session.next().await {
                 match item {
                     Ok(CodecItem::VideoFrame(_)) => return Ok(()),
@@ -511,6 +475,39 @@ impl Backend for Native {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[tokio::test]
+    #[ignore = "requires synthetic PCMA RTSP fixture"]
+    async fn native_pcma_shared_reader_receives_both_tracks() {
+        if std::env::var("WATCHTOWER_TEST_AUDIO").as_deref() != Ok("1") {
+            return;
+        }
+        let source = Arc::new(Source::new("rtsp://127.0.0.1:8554/watchtower-test"));
+        let mut frames = source.subscribe().await;
+        let result = timeout(Duration::from_secs(8), async {
+            let mut audio = Vec::new();
+            let mut video = 0;
+            while audio.len() < 3 || video < 2 {
+                let frame = frames.recv().await.unwrap();
+                if frame.audio {
+                    audio.push((frame.ticks, frame.data.len()));
+                } else {
+                    video += 1;
+                }
+            }
+            assert!(audio.windows(2).all(|pair| pair[1].0 > pair[0].0));
+            assert!(audio.iter().all(|(_, size)| pcma_duration(*size).is_some()));
+            assert_eq!(*source.audio.borrow(), Some(AudioAvailability::Pcma));
+            let reader = source.reader.lock().await.as_ref().unwrap().id();
+            let _other_viewer = source.subscribe().await;
+            assert_eq!(source.reader.lock().await.as_ref().unwrap().id(), reader);
+        })
+        .await;
+        source.stop().await;
+        assert!(
+            result.is_ok(),
+            "shared reader did not deliver PCMA and H.264"
+        );
+    }
     async fn recovers_existing_viewer(silent: bool) {
         let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
             .await
@@ -648,6 +645,8 @@ mod tests {
             .await
             .unwrap()
             .unwrap();
+        // Model an audio-first startup before the first video byte counter update.
+        source.bytes.store(0, Ordering::Relaxed);
         let result = media.test_stream("live").await;
         media.shutdown().await;
         proxy.abort();

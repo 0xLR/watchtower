@@ -21,6 +21,7 @@ try {
     await run('cargo', ['test', '-p', 'watchtower-media', '--test', 'engines', '--', '--ignored']);
     await run('cargo', ['test', '-p', 'watchtower-desktop', '--features', 'go2rtc,mediamtx', 'state::tests', '--', '--ignored']);
   }
+  if (process.env.WATCHTOWER_TEST_AUDIO === '1') await run('cargo', ['test', '-p', 'watchtower-media', '--lib', process.env.WATCHTOWER_TEST_NATIVE_REGRESSIONS === '1' ? 'native::tests' : 'native_pcma_shared_reader_receives_both_tracks', '--', '--ignored']);
   await run('cargo', ['build', '-p', 'watchtower-media', '--example', 'fixture']);
   const engines = process.env.WATCHTOWER_TEST_ENGINE ? [process.env.WATCHTOWER_TEST_ENGINE] : ['go2rtc', 'retina', 'mediamtx'];
   for (const engine of engines) {

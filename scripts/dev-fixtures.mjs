@@ -41,8 +41,15 @@ export async function startFixtures() {
     launch(join(directory, `mediamtx${process.platform === 'win32' ? '.exe' : ''}`), [config]);
     let ready = false; for (let i = 0; i < 50; i++) { if (await portOpen()) { ready = true; break; } await wait(100); }
     if (!ready) throw new Error('Synthetic RTSP server did not start');
-    for (const [size, path] of [['1280x720', 'watchtower-test'], ['640x360', 'watchtower-sub']]) {
-      launch('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-re', '-f', 'lavfi', '-i', `testsrc2=size=${size}:rate=15`, '-an', '-c:v', 'libx264', '-preset', 'ultrafast', '-tune', 'zerolatency', '-pix_fmt', 'yuv420p', '-g', '15', '-f', 'rtsp', '-rtsp_transport', 'tcp', `rtsp://127.0.0.1:8554/${path}`]);
+    const audio = process.env.WATCHTOWER_TEST_AUDIO === '1';
+    const fixtures = [['1280x720', 'watchtower-test', audio ? 'pcm_alaw' : null], ['640x360', 'watchtower-sub', null]];
+    if (audio) fixtures.push(['640x360', 'watchtower-unsupported', 'aac']);
+    for (const [size, path, codec] of fixtures) {
+      const inputs = ['-re', '-f', 'lavfi', '-i', `testsrc2=size=${size}:rate=15`];
+      // Diagnostic noise is non-musical and generated locally; never use camera recordings.
+      if (codec) inputs.push('-re', '-f', 'lavfi', '-i', 'anoisesrc=color=white:amplitude=0.03:sample_rate=8000');
+      const audioArgs = codec ? ['-map', '0:v:0', '-map', '1:a:0', '-c:a', codec, '-ar', '8000', '-ac', '1'] : ['-an'];
+      launch('ffmpeg', ['-hide_banner', '-loglevel', 'error', ...inputs, ...audioArgs, '-c:v', 'libx264', '-preset', 'ultrafast', '-tune', 'zerolatency', '-pix_fmt', 'yuv420p', '-g', '15', '-f', 'rtsp', '-rtsp_transport', 'tcp', `rtsp://127.0.0.1:8554/${path}`]);
     }
     const verify = async path => {
       for (let attempt = 0; attempt < 15; attempt++) {
@@ -57,7 +64,7 @@ export async function startFixtures() {
       }
       throw new Error('Synthetic RTSP video was not ready; check FFmpeg/FFprobe availability');
     };
-    await Promise.all(['watchtower-test', 'watchtower-sub'].map(verify));
+    await Promise.all(fixtures.map(([, path]) => verify(path)));
     if (children.some(child => child.exitCode !== null)) throw new Error('A synthetic camera stopped. Check FFmpeg availability.');
     return close;
   } catch (error) { close(); throw error; }

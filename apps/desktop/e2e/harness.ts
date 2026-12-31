@@ -17,7 +17,7 @@ const credentialActions: string[] = [];
 Object.assign(window, { __cameraRequests: cameraRequests, __credentialActions: credentialActions });
 const ptzRequests: { command: string; payload: Record<string, unknown> }[] = [];
 Object.assign(window, { __ptzRequests: ptzRequests });
-let streams: { main: Playback; sub: Playback } | undefined;
+let streams: { main: Playback; sub: Playback; unsupported?: Playback } | undefined;
 try { const response = await fetch('/e2e/playback.json'); if (response.ok) streams = await response.json(); } catch { /* UI-only tests can run without media */ }
 settings.media_engine = streams?.main.engine ?? 'go2rtc';
 Object.assign(window, { __setMinimized: (value: boolean) => { minimized = value; }, __lastPlayback: null, __hasMedia: !!streams });
@@ -30,7 +30,7 @@ mockIPC((command, args) => {
     case 'save_map_configuration': mapPreferences = payload.preferences as typeof mapPreferences; return;
     case 'snapshot': return { available_engines: new URL(location.href).searchParams.has('native_only') ? ['retina'] : ['retina', 'go2rtc', 'mediamtx'], cameras: structuredClone(cameras), settings: structuredClone(settings), media_ready: true, warning: null };
     case 'app_info': return { version: '0.1.0' };
-    case 'playback': Object.assign(window, { __lastPlayback: payload }); return streams?.[payload.main ? 'main' : 'sub'] ?? { websocket_url: 'ws://127.0.0.1:1/unavailable', hls_url: 'http://127.0.0.1:1/unavailable' };
+    case 'playback': Object.assign(window, { __lastPlayback: payload }); return (new URL(location.href).searchParams.has('audio_fixture') && streams ? (payload.id === 'fixture-1' ? streams.sub : payload.id === 'fixture-2' && streams.unsupported ? streams.unsupported : streams.main) : streams?.[payload.main ? 'main' : 'sub']) ?? { websocket_url: 'ws://127.0.0.1:1/unavailable', hls_url: 'http://127.0.0.1:1/unavailable' };
     case 'rename_camera': {
       const view = cameras.find(view => view.camera.id === payload.id);
       if (!view || view.camera.name !== payload.previousName) throw 'Camera changed. Refresh and try again.';
