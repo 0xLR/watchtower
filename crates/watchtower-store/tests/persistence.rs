@@ -98,6 +98,28 @@ async fn persistence_identity_order_and_secret_boundary() {
         )
         .await
         .is_err());
+    assert_eq!(
+        store
+            .rename_camera(&camera.id, "Front", "  North entrance  ")
+            .await
+            .unwrap(),
+        "North entrance"
+    );
+    assert!(store
+        .rename_camera(&camera.id, "Front", "Stale")
+        .await
+        .is_err());
+    assert!(store
+        .rename_camera("missing", "Front", "Missing")
+        .await
+        .is_err());
+    assert!(store
+        .rename_camera(&camera.id, "North entrance", "")
+        .await
+        .is_err());
+    let mut renamed = camera.clone();
+    renamed.name = "North entrance".into();
+    assert_eq!(store.cameras().await.unwrap()[0], renamed);
     let mut second = camera.clone();
     second.id = "camera-b".into();
     second.name = "Back".into();
@@ -147,6 +169,7 @@ async fn persistence_identity_order_and_secret_boundary() {
         .unwrap();
     reopened.set_location(&second.id, None).await.unwrap();
     assert_eq!(reopened.location(&second.id).await.unwrap(), None);
+    assert_eq!(cameras[1].name, "North entrance");
     assert_eq!(cameras[1].onvif_port, Some(9090));
     let detected = reopened.identity(&camera.id).await.unwrap();
     assert_eq!(detected.onvif_port, Some(9090));

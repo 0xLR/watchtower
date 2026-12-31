@@ -12,6 +12,9 @@ let settings: Settings = { media_engine: 'go2rtc', layout: 'auto', default_subst
 let mapPreferences = { enabled: false, style: 'street' };
 let tested: CameraInput | undefined;
 let minimized = false;
+const cameraRequests: string[] = [];
+const credentialActions: string[] = [];
+Object.assign(window, { __cameraRequests: cameraRequests, __credentialActions: credentialActions });
 const ptzRequests: { command: string; payload: Record<string, unknown> }[] = [];
 Object.assign(window, { __ptzRequests: ptzRequests });
 let streams: { main: Playback; sub: Playback } | undefined;
@@ -21,17 +24,34 @@ Object.assign(window, { __setMinimized: (value: boolean) => { minimized = value;
 mockWindows('main');
 mockIPC((command, args) => {
   const payload = args as Record<string, unknown>;
+  cameraRequests.push(command);
   switch (command) {
     case 'map_configuration': return { preferences: mapPreferences };
     case 'save_map_configuration': mapPreferences = payload.preferences as typeof mapPreferences; return;
     case 'snapshot': return { available_engines: new URL(location.href).searchParams.has('native_only') ? ['retina'] : ['retina', 'go2rtc', 'mediamtx'], cameras: structuredClone(cameras), settings: structuredClone(settings), media_ready: true, warning: null };
     case 'app_info': return { version: '0.1.0' };
     case 'playback': Object.assign(window, { __lastPlayback: payload }); return streams?.[payload.main ? 'main' : 'sub'] ?? { websocket_url: 'ws://127.0.0.1:1/unavailable', hls_url: 'http://127.0.0.1:1/unavailable' };
-    case 'test_camera': tested = payload.input as CameraInput; return 'connection-receipt';
+    case 'rename_camera': {
+      const view = cameras.find(view => view.camera.id === payload.id);
+      if (!view || view.camera.name !== payload.previousName) throw 'Camera changed. Refresh and try again.';
+      const name = (payload.name as string).trim(); if (!name || name.includes('://')) throw 'Enter a valid camera name.';
+      view.camera.name = name; tested = undefined; return name;
+    }
+    case 'test_camera': {
+      tested = undefined;
+      const input = payload.input as CameraInput;
+      credentialActions.push(input.password === null ? 'keep' : input.password === '' ? 'empty' : 'replace');
+      if (new URL(location.href).searchParams.has('test_error') || input.username === 'rejected') throw 'Camera connection failed. Check connection and credentials.';
+      tested = structuredClone(input); return 'connection-receipt';
+    }
     case 'save_camera': {
       if (!tested || payload.token !== 'connection-receipt') throw new Error('Test required');
       const existing = cameras.find(view => view.camera.id === tested!.id);
-      const view = existing ?? makeCamera(cameras.length); view.camera.name = tested.name; view.camera.media_engine = tested.media_engine; view.camera.onvif_port = tested.onvif_port;
+      const view = existing ?? makeCamera(cameras.length);
+      const address = new URL(tested.address.includes('://') ? tested.address : `rtsp://${tested.address}`);
+      view.camera.host = address.hostname.replace(/^\[|\]$/g, ''); view.camera.port = Number(address.port || 554); view.camera.username = tested.username;
+      view.camera.path_main = tested.path_main ?? (address.pathname || '/stream1'); view.camera.path_sub = tested.path_sub || null;
+      view.camera.name = tested.name; view.camera.media_engine = tested.media_engine; view.camera.onvif_port = tested.onvif_port;
       view.identity.onvif_port = tested.onvif_port ?? 2020; view.identity.ptz_supported = new URL(location.href).searchParams.get('ptz') === 'both';
       if (!existing) cameras.push(view); tested = undefined; return view.camera.id;
     }

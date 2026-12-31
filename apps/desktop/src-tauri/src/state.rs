@@ -201,6 +201,25 @@ impl AppState {
         media.ensure_stream_on(&stream, &source, engine).await?;
         Ok(media.playback(&stream))
     }
+    pub async fn rename_camera(
+        &self,
+        id: &str,
+        previous_name: &str,
+        name: &str,
+    ) -> Result<String, String> {
+        let _guard = self.operation.lock().await;
+        camera_name(name).map_err(str::to_owned)?;
+        let name = self
+            .store
+            .rename_camera(id, previous_name, name)
+            .await
+            .map_err(|e| e.to_string())?;
+        self.tested
+            .lock()
+            .await
+            .retain(|_, tested| tested.camera.id != id);
+        Ok(name)
+    }
     pub async fn test_camera(&self, input: CameraInput) -> Result<String, String> {
         let _guard = self.operation.lock().await;
         let mut parsed = parse_address(&input).map_err(|e| e.to_string())?;

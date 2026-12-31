@@ -18,6 +18,8 @@ pub enum StoreError {
     Order,
     #[error("The camera location is invalid or the camera no longer exists.")]
     Location,
+    #[error("The camera name is invalid or changed elsewhere. Refresh the editor and try again.")]
+    Rename,
 }
 #[derive(Clone)]
 pub struct Store {
@@ -93,6 +95,24 @@ impl Store {
             .await?;
         tx.commit().await?;
         Ok(())
+    }
+    pub async fn rename_camera(
+        &self,
+        id: &str,
+        previous_name: &str,
+        name: &str,
+    ) -> Result<String, StoreError> {
+        let name = watchtower_core::camera_name(name).map_err(|_| StoreError::Rename)?;
+        let result = sqlx::query("UPDATE cameras SET name=? WHERE id=? AND name=?")
+            .bind(&name)
+            .bind(id)
+            .bind(previous_name)
+            .execute(&self.pool)
+            .await?;
+        if result.rows_affected() != 1 {
+            return Err(StoreError::Rename);
+        }
+        Ok(name)
     }
     pub async fn record_onvif(
         &self,

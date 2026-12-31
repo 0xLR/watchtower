@@ -47,6 +47,7 @@ fn main() {
             snapshot,
             test_camera,
             save_camera,
+            rename_camera,
             save_camera_location,
             map_configuration,
             save_map_configuration,

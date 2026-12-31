@@ -28,7 +28,7 @@ see `plan.md` section 12 for acceptance criteria and scope.
 | --- | --- | --- |
 | M7 | Implemented; user confirmed camera controls work | Optional ONVIF PTZ in the expanded camera view |
 | M8 | Planned | Named saved views with selected feeds and grid settings |
-| M9 | Planned audit/polish | Camera renaming and manual connection editing (baseline already exists) |
+| M9 | Implemented | Visible edit actions, offline name saves, tested connection edits, credential preservation and draft/discard protection |
 | M10 | Implemented | Assign coordinates by clicking a map |
 | M11 | Implemented; online tiles opt-in, no key | Street-map/satellite switching |
 | M12 | Implemented | Global camera map |

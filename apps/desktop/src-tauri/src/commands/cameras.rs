@@ -1,7 +1,7 @@
 use crate::ptz::Controller;
 use crate::state::{stream_id, AppState};
 use std::sync::Arc;
-use tauri::State;
+use tauri::{Emitter, State};
 use watchtower_core::*;
 
 #[tauri::command]
@@ -25,6 +25,18 @@ pub async fn save_camera(
     let id = state.save_camera(&token).await?;
     ptz.schedule_probe(state.inner().clone(), app, id.clone());
     Ok(id)
+}
+#[tauri::command]
+pub async fn rename_camera(
+    state: State<'_, Arc<AppState>>,
+    app: tauri::AppHandle,
+    id: String,
+    previous_name: String,
+    name: String,
+) -> Result<String, String> {
+    let name = state.rename_camera(&id, &previous_name, &name).await?;
+    let _ = app.emit("camera:configuration-updated", &id);
+    Ok(name)
 }
 #[tauri::command]
 pub async fn clone_camera(

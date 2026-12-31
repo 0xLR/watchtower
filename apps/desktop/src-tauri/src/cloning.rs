@@ -137,6 +137,112 @@ mod tests {
         assert_eq!(state.store.cameras().await.unwrap().len(), 1);
     }
 
+    struct LockedAll;
+    impl SecretStore for LockedAll {
+        fn get(&self, _: &str) -> Result<Option<String>, SecretError> {
+            Err(SecretError)
+        }
+        fn set(&self, _: &str, _: &str) -> Result<(), SecretError> {
+            Err(SecretError)
+        }
+        fn delete(&self, _: &str) -> Result<(), SecretError> {
+            Err(SecretError)
+        }
+    }
+    #[tokio::test]
+    async fn rename_works_offline_with_locked_credentials_and_preserves_clone_and_location() {
+        let (mut state, secrets) = fixture().await;
+        let copy = state.clone_camera("source").await.unwrap();
+        let original = state.store.cameras().await.unwrap()[0].clone();
+        let identity = state.store.identity("source").await.unwrap();
+        let location = Coordinates {
+            latitude: 40.0,
+            longitude: -75.0,
+        };
+        state
+            .store
+            .set_location("source", Some(location))
+            .await
+            .unwrap();
+        state.tested.lock().await.insert(
+            "old-receipt".into(),
+            crate::state::Tested {
+                previous: Some(original.clone()),
+                camera: original.clone(),
+                password: None,
+                expires: std::time::Instant::now() + std::time::Duration::from_secs(60),
+            },
+        );
+        state.secrets = Arc::new(LockedAll);
+        assert_eq!(
+            state
+                .rename_camera("source", "Porch", " New porch ")
+                .await
+                .unwrap(),
+            "New porch"
+        );
+        assert!(state.tested.lock().await.is_empty());
+        let mut expected = original;
+        expected.name = "New porch".into();
+        assert_eq!(state.store.cameras().await.unwrap()[0], expected);
+        assert_eq!(state.store.identity("source").await.unwrap(), identity);
+        assert_eq!(
+            state.store.location("source").await.unwrap(),
+            Some(location)
+        );
+        assert_eq!(state.store.cameras().await.unwrap()[1].name, "Porch (copy)");
+        assert_eq!(secrets.get("source").unwrap(), secrets.get(&copy).unwrap());
+        assert!(state
+            .rename_camera("source", "Porch", "Stale")
+            .await
+            .is_err());
+    }
+
+    #[tokio::test]
+    async fn saved_edit_receipts_preserve_replace_and_explicitly_clear_only_the_selected_credential(
+    ) {
+        let (state, secrets) = fixture().await;
+        let copy = state.clone_camera("source").await.unwrap();
+        let identity = state.store.identity("source").await.unwrap();
+        let mut local = state.store.cameras().await.unwrap()[0].clone();
+        // Loopback/non-local fixture avoids physical network identity capture.
+        local.host = "127.0.0.1".into();
+        local.is_local = false;
+        state.store.save(&local, &identity).await.unwrap();
+        for (password, expected) in [
+            (None, "synthetic-clone-password"),
+            (Some("synthetic-replacement"), "synthetic-replacement"),
+            (Some(""), ""),
+        ] {
+            let previous = state
+                .store
+                .cameras()
+                .await
+                .unwrap()
+                .into_iter()
+                .find(|camera| camera.id == "source")
+                .unwrap();
+            let mut edited = previous.clone();
+            edited.username = format!("viewer-{}", expected.len());
+            state.tested.lock().await.insert(
+                "edit-receipt".into(),
+                crate::state::Tested {
+                    previous: Some(previous),
+                    camera: edited,
+                    password: password.map(str::to_owned),
+                    expires: std::time::Instant::now() + std::time::Duration::from_secs(60),
+                },
+            );
+            state.save_camera("edit-receipt").await.unwrap();
+            assert_eq!(secrets.get("source").unwrap().as_deref(), Some(expected));
+            assert_eq!(
+                secrets.get(&copy).unwrap().as_deref(),
+                Some("synthetic-clone-password")
+            );
+            assert!(state.save_camera("edit-receipt").await.is_err());
+        }
+    }
+
     struct LockedWrites(Arc<MemorySecrets>);
     #[tokio::test]
     async fn credential_free_camera_clone_needs_no_password() {

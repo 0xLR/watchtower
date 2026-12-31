@@ -30,6 +30,19 @@ views use the main stream. Drag tiles or use their arrow controls to reorder.
 Choose one to four columns or fit-to-count; additional cameras remain scrollable.
 Playback pauses when the window is hidden or minimized.
 
+Choose **Edit** on a live camera tile or **Cameras → Edit settings** to change a
+camera. For a name-only edit, **Save camera** is enabled immediately and saves
+without a connection test, including while offline. **Save name** updates only
+the name when you also have unsaved connection edits. Pressing Enter in an existing camera's name field also saves only
+the name. Connection drafts remain separate and unsaved.
+
+For address, account, stream path or engine changes, use **Test connection**, then
+**Save camera**. A failed test keeps the saved configuration. Blank passwords keep
+the saved value; **Use an empty password** explicitly clears it. Saved passwords
+and credential-bearing URLs remain masked. Closing an existing camera editor
+with unsaved changes asks whether to discard them or keep editing. Clone edits
+apply independently from their source camera.
+
 Expand a camera to see PTZ controls beside its video. Availability is checked
 automatically; unsupported controls stay visible but greyed out. Tap an enabled
 arrow for a short pan/tilt nudge, or use zoom if the camera advertises it.

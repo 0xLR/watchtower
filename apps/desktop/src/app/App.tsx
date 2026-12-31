@@ -22,6 +22,9 @@ export function App() { return <MapProvider><Watchtower /></MapProvider>; }
 function Watchtower() {
   const [workspace, setWorkspace] = useState<'live' | 'map'>('live');
   const [focus, setFocus] = useState<{ id: string }>();
+  const [editorBusy, setEditorBusy] = useState(false);
+  const [editorDirty, setEditorDirty] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [discovered, setDiscovered] = useState<ObservedDevice>();
   const [snapshot, setSnapshot] = useState<AppSnapshot>();
   const [error, setError] = useState('');
@@ -40,13 +43,16 @@ function Watchtower() {
     void listen<AddressChanged>('camera:address-changed', event => {
       setNotice(`Camera address updated: ${event.payload.old_host} → ${event.payload.new_host}`); void refresh();
     }).then(unlisten => disposed ? unlisten() : cleanups.push(unlisten));
+    void listen<string>('camera:configuration-updated', () => { void refresh(); }).then(unlisten => disposed ? unlisten() : cleanups.push(unlisten));
     void listen<string>('camera:location-updated', () => { void refresh(); }).then(unlisten => disposed ? unlisten() : cleanups.push(unlisten));
     void listen<string>('camera:onvif-updated', () => { void refresh(); }).then(unlisten => disposed ? unlisten() : cleanups.push(unlisten));
     return () => { disposed = true; cleanups.forEach(unlisten => unlisten()); };
   }, [refresh]);
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(''), 10000); return () => clearTimeout(timer); }, [notice]);
-  const changed = () => { setPanel(undefined); setNotice('Camera configuration updated.'); void refresh(); };
-  const cloned = () => { setPanel(undefined); setNotice('Camera cloned.'); void refresh(); };
+  const closePanel = () => { setPanel(undefined); setEditorBusy(false); setEditorDirty(false); setConfirmDiscard(false); };
+  const requestClose = () => { if (editorBusy) return; if (editorDirty) setConfirmDiscard(true); else closePanel(); };
+  const changed = () => { closePanel(); setNotice('Camera configuration updated.'); void refresh(); };
+  const cloned = () => { closePanel(); setNotice('Camera cloned.'); void refresh(); };
   const clone = async (id: string) => {
     setCloning(id); setCloneError('');
     try { await cloneCamera(id); cloned(); } catch (error) { setCloneError(message(error)); } finally { setCloning(undefined); }
@@ -68,12 +74,13 @@ function Watchtower() {
       {count > 0 && snapshot ? <CameraGrid key={snapshot.settings.media_engine} cameras={snapshot.cameras.map(view => view.camera)} layout={snapshot.settings.layout as Layout} substreams={snapshot.settings.default_substream} focus={focus} paused={paused || workspace !== 'live'} playback={playback} onReorder={ids => void reorder(ids)} onEdit={setPanel} onState={state} /> : <section className="tile empty-grid" aria-label="Live camera grid"><div className="empty-state"><span className="crosshair" aria-hidden="true">+</span><p className="eyebrow">YOUR NETWORK. YOUR VIEW.</p><h2>A quiet place to keep watch.</h2><p>Add your first camera to bring this view online.<br />Your streams and credentials stay on this computer.</p><div className="actions empty-actions"><Button onClick={() => setPanel('discovery')}>Find cameras</Button><Button onClick={() => { setDiscovered(undefined); setPanel('add'); }}>Add manually</Button></div><p className="field-help">RTSP streams · Tapo camera accounts · Local network</p></div></section>}
     </div></main>
     <footer><span>WATCHTOWER / 0.2.0</span><span>{paused ? 'PLAYBACK PAUSED' : 'LOCAL ONLY'}</span></footer>
-    {panel && <Dialog title={panel === 'add' ? 'Add camera' : panel === 'discovery' ? 'Find cameras' : panel === 'settings' ? 'Settings' : panel === 'cameras' ? 'Your cameras' : 'Edit camera'} onClose={() => setPanel(undefined)}>
-      {(panel === 'add' || edit) && <CameraForm key={edit?.camera.id ?? discovered?.host ?? 'new'} initialHost={discovered ? `${discovered.host}:${discovered.port || 554}` : undefined} initialName={discovered?.name ?? discovered?.model ?? undefined} discovered={!!discovered?.endpoint_uuid} camera={edit?.camera} identity={edit?.identity} onSaved={changed} onCloned={cloned} onCancel={() => setPanel(undefined)} />}
+    {panel && <Dialog title={panel === 'add' ? 'Add camera' : panel === 'discovery' ? 'Find cameras' : panel === 'settings' ? 'Settings' : panel === 'cameras' ? 'Your cameras' : 'Edit camera'} onClose={requestClose} closeDisabled={editorBusy}>
+      {confirmDiscard && <div className="discard-prompt stack" role="alert"><p>You have unsaved camera changes.</p><div className="actions"><Button onClick={closePanel}>Discard changes</Button><Button autoFocus onClick={() => setConfirmDiscard(false)}>Keep editing</Button></div></div>}
+      {(panel === 'add' || edit) && <CameraForm key={edit?.camera.id ?? discovered?.host ?? 'new'} initialHost={discovered ? `${discovered.host}:${discovered.port || 554}` : undefined} initialName={discovered?.name ?? discovered?.model ?? undefined} discovered={!!discovered?.endpoint_uuid} camera={edit?.camera} identity={edit?.identity} onSaved={changed} onCloned={cloned} onRenamed={() => void refresh()} onDirtyChange={setEditorDirty} onBusyChange={setEditorBusy} onCancel={requestClose} />}
       {edit && <LocationEditor key={`location-${edit.camera.id}`} id={edit.camera.id} name={edit.camera.name} location={edit.location} onSaved={() => void refresh()} />}
       {panel === 'discovery' && snapshot && <DiscoveryPanel settings={snapshot.settings} onAdd={device => { setDiscovered(device); setPanel('add'); }} />}
       {panel === 'settings' && snapshot && <SettingsForm settings={snapshot.settings} onSaved={() => { setPanel(undefined); void refresh(); }} />}
-      {panel === 'cameras' && <div className="stack">{cloneError && <p className="error-line" role="alert">{cloneError}</p>}{count === 0 && <p className="supporting">No cameras configured.</p>}{snapshot?.cameras.map(view => <div className="camera-list-row" key={view.camera.id}><div><strong>{view.camera.name}</strong><p>{view.camera.host}:{view.camera.port}</p><span className="field-help">{view.tracking ? 'Address tracking enabled' : view.camera.is_local ? view.identity.mac || view.identity.onvif_endpoint_uuid || view.identity.serial ? 'Choose a camera network in Settings to enable address tracking' : 'Address tracking unavailable: no stable identity found' : 'Remote host: address tracking off'}</span></div><div className="actions"><Button disabled={!!cloning} onClick={() => setPanel(view.camera.id)}>Edit</Button><Button disabled={!!cloning} aria-label={`Clone ${view.camera.name}`} onClick={() => void clone(view.camera.id)}>{cloning === view.camera.id ? 'Cloning…' : 'Clone'}</Button></div></div>)}<Button onClick={() => { setDiscovered(undefined); setPanel('add'); }}>+ Add camera</Button></div>}
+      {panel === 'cameras' && <div className="stack">{cloneError && <p className="error-line" role="alert">{cloneError}</p>}{count === 0 && <p className="supporting">No cameras configured.</p>}{snapshot?.cameras.map(view => <div className="camera-list-row" key={view.camera.id}><div><strong>{view.camera.name}</strong><p>{view.camera.host}:{view.camera.port}</p><span className="field-help">{view.tracking ? 'Address tracking enabled' : view.camera.is_local ? view.identity.mac || view.identity.onvif_endpoint_uuid || view.identity.serial ? 'Choose a camera network in Settings to enable address tracking' : 'Address tracking unavailable: no stable identity found' : 'Remote host: address tracking off'}</span></div><div className="actions"><Button disabled={!!cloning} aria-label={`Edit settings for ${view.camera.name}`} onClick={() => setPanel(view.camera.id)}>Edit settings</Button><Button disabled={!!cloning} aria-label={`Clone ${view.camera.name}`} onClick={() => void clone(view.camera.id)}>{cloning === view.camera.id ? 'Cloning…' : 'Clone'}</Button></div></div>)}<Button onClick={() => { setDiscovered(undefined); setPanel('add'); }}>+ Add camera</Button></div>}
     </Dialog>}
   </div></EngineAvailability.Provider>;
 }

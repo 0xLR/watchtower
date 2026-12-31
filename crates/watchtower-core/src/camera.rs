@@ -139,6 +139,17 @@ fn safe_path(path: &str) -> bool {
                 .all(|(key, _)| matches!(key.as_ref(), "channel" | "subtype" | "unicast" | "proto"))
         })
 }
+/// Camera labels are metadata, never a place for a source URL.
+pub fn camera_name(value: &str) -> Result<String, &'static str> {
+    if value.trim().is_empty()
+        || value.len() > 120
+        || value.contains("://")
+        || value.chars().any(char::is_control)
+    {
+        return Err("Enter a shorter camera name without URLs or control characters.");
+    }
+    Ok(value.trim().into())
+}
 pub fn parse_address(input: &CameraInput) -> Result<ParsedAddress, AddressError> {
     if input.onvif_port == Some(0) {
         return Err(AddressError);
@@ -146,9 +157,7 @@ pub fn parse_address(input: &CameraInput) -> Result<ParsedAddress, AddressError>
     let address = input.address.trim();
     if address.is_empty()
         || address.chars().any(char::is_control)
-        || input.name.trim().is_empty()
-        || input.name.len() > 120
-        || input.name.contains("://")
+        || camera_name(&input.name).is_err()
     {
         return Err(AddressError);
     }

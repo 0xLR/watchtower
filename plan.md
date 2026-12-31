@@ -6,7 +6,7 @@ A plan for an AI coding agent to build an open-source desktop app that discovers
 below are historical baseline requirements. The app is now v0.2, with native
 Retina by default and optional go2rtc/MediaMTX builds. The user has explicitly
 authorized PTZ (M7), then explicitly requested M10–M12 next. M10–M12 are
-implemented in that order; M8–M9 remain queued and M13 remains planned.
+implemented in that order; M9 editing polish is now implemented; M8 remains queued and M13 remains planned.
 
 Implementation exception approved by the user on 2026-11-09: retain Tauri's
 transitive MPL-2.0 crates (`cssparser`, `cssparser-macros`, `dtoa-short`,
@@ -281,7 +281,7 @@ Work on one feature at a time, finish and verify it before starting the next.
 
 Map-provider and local-coordinate decisions are recorded in ADR 0011. M10–M12
 use Leaflet, OpenStreetMap streets and USGS satellite/aerial imagery, with online
-tiles opt-in and no account/key. Coordinates persist locally. M8–M9 and M13
+tiles opt-in and no account/key. Coordinates persist locally. M9 is implemented; M8 and M13
 remain queued; no saved-view or perimeter implementation is included. Recording, rewind and detection remain outside this scope.
 
 M7 intended files: pure PTZ IPC types in `watchtower-core`; SOAP/PTZ modules and
@@ -297,3 +297,11 @@ show all assigned cameras in the Map workspace with marker/list selection and
 open-live/edit actions. Unknown camera locations remain usable and listed.
 Imagery detail outside the U.S. is limited by the USGS provider. See ADR 0011 and
 validation.md for privacy, attribution, data migration and verification scope.
+
+
+M9 implementation (2026-12-31): visible Edit/Edit settings actions; independent
+Save name works offline without accessing credentials or restarting streams;
+connection edits still require a fresh successful test. The editor preserves
+masked passwords/URLs and independent clone changes, explains each save action,
+and guards existing-camera drafts against accidental drawer dismissal. ADR 0012
+records validation, stale-name checks and metadata-only persistence.

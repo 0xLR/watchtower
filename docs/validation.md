@@ -354,3 +354,47 @@ Offline/world-overview screenshot was visually inspected. The Retina-only
 Windows executable and both installers rebuilt successfully; installer checksums
 were refreshed. The running previous executable was preserved as a release-folder
 backup so cameras were not interrupted during the rebuild.
+
+
+## M9 camera editing polish, 2026-12-31
+
+Visible Edit/Edit settings actions lead to the existing editor. Save name/Enter
+in the existing name field is independent of connection tests and credentials;
+connection changes retain the current test/receipt requirements. Draft connection
+changes survive a name save and are guarded on drawer dismissal. Passwords and
+pasted URLs remain masked, with a separate safe saved-host/port readout.
+
+- Tests-first pure name validation covers trimming, Unicode byte limits, empty
+  text, URL schemes and control characters. The same rule is used by parsing.
+- Backend tests confirm name-only updates work with unavailable media and locked
+  credential reads/writes, retain identity/location/connection fields and cloned
+  cameras, reject stale names and invalidate outstanding receipts.
+- Saved-edit receipt tests confirm password preservation, replacement and explicit
+  empty-password behavior, without changing a clone's separate keychain entry.
+  All fixtures use memory credentials and no physical camera commands.
+- Eighteen frontend tests, workspace tests, TypeScript/ESLint and strict Clippy
+  pass. The complete browser suite passes 26 checks (five fixture-specific checks
+  skipped), including keyboard name saves, failed-edit/discard behavior,
+  independent clone connection edits, receipt invalidation and map label refresh.
+- Camera editor screenshot was refreshed and visually inspected. ADR 0012 records
+  conditional name persistence, stale-editor handling and workflow decisions.
+  No schema migration or new dependency is required. M8 remains queued.
+
+A live synthetic Retina WebRTC check also passes: name-only saving preserves
+the same video element while labels refresh, without requiring an RTSP test.
+
+M9 Retina-only Windows executable and NSIS/MSI installers rebuilt successfully.
+Installer SHA256 checksums were refreshed; optional media sidecars remain absent
+from the default release artifacts.
+
+
+M9 primary-save follow-up: the user clarified that the original issue was the
+disabled Save camera button after a name-only edit. A regression test first
+reproduced that exact failure. Save camera now enables immediately for a name-only
+edit and uses the metadata-only rename command, then closes the editor normally.
+Mixed/connection edits continue requiring a test. Fifteen focused browser checks
+and TypeScript/ESLint pass, including saving a name with all RTSP tests forced to
+fail. The separate Save name action remains for keeping connection drafts unsaved.
+
+The corrected primary-save executable and both installers rebuilt successfully;
+installer SHA256 checksums were refreshed.
