@@ -14,8 +14,14 @@ when `cargo test` runs. CI checks that regeneration produces no diff.
 | watchtower-discovery | Selected-interface IPv4 WS-Discovery, RTSP DNS-SD/mDNS, bounded TCP probes and neighbor tables |
 | watchtower-netid | Pure identity matcher, retry policy and recovery orchestration behind fakeable traits |
 | watchtower-media | Media facade, native Retina/WebRTC, supervised go2rtc/MediaMTX, safe counters and playback gateways |
-| watchtower-onvif | GetDeviceInformation with WS-Security UsernameToken digest; no PTZ |
+| watchtower-onvif | Device information and bounded, capability-checked ONVIF PTZ with UsernameToken digest |
 | desktop backend | Application wiring, tested-save receipts, IPC, health watcher and events |
+
+Optional PTZ uses a separate camera-scoped controller, independent of media
+playback. Credentials and actual service/profile tokens stay in Rust. Movement
+requires a current capability session and unchanged saved connection settings;
+each nudge has a camera timeout and automatic Stop. See
+[ADR 0010](adr/0010-optional-onvif-ptz.md).
 
 ## Media isolation
 
@@ -106,5 +112,5 @@ resolved during setup before identity capture. Non-local hosts receive no scans
 or address tracking. Secrets in arbitrary proprietary path formats are unsupported.
 
 Test-only fixture entrypoints and the debug data-directory override are excluded
-from release behavior. Recording, PTZ, timeline and detection remain separate
+from release behavior. Recording, timeline and detection remain separate
 future boundaries rather than partial features hidden in the current code.

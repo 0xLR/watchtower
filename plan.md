@@ -2,6 +2,12 @@
 
 A plan for an AI coding agent to build an open-source desktop app that discovers IP cameras, lets the user add RTSP streams, and shows them in a live grid. Target cameras: Tapo (RTSP on 554, ONVIF on 2020). Recording, PTZ, rewind and detection come later, so the architecture must leave room for them without building them now.
 
+**Current scope update, 2026-12-31:** the original v0.1 exclusions and M0–M6
+below are historical baseline requirements. The app is now v0.2, with native
+Retina by default and optional go2rtc/MediaMTX builds. The user has explicitly
+authorized PTZ as the next feature. Implement only M7 now; the ordered M8–M13
+backlog in section 12 is planned, not authorized for implementation yet.
+
 Implementation exception approved by the user on 2026-11-09: retain Tauri's
 transitive MPL-2.0 crates (`cssparser`, `cssparser-macros`, `dtoa-short`,
 `option-ext`, `selectors`), with original notices and versioned source links.
@@ -258,3 +264,27 @@ Put these in `src/design/tokens.css` as CSS variables first, build the primitive
 - **Accent color:** muted amber (`#D9A441`), tried first and swappable through a single token.
 - **Platforms:** Windows 10 and 11, Linux, and macOS 12 (Monterey) or later.
 - **Desktop only:** no browser mode. go2rtc listens on localhost only, its own web page is never opened or linked, and the app window is the only interface.
+
+## 12. Ordered feature milestones (2026-12-31)
+
+Work on one feature at a time, finish and verify it before starting the next.
+
+| Order | Feature | Scope and acceptance |
+| --- | --- | --- |
+| M7 — now | Optional PTZ | Detect ONVIF PTZ profiles/capabilities for a saved local camera. In its expanded view, offer pan/tilt nudges, zoom when advertised, and Stop. Use the saved camera account privately in Rust. Bound each move with a camera timeout and backend Stop; unsupported cameras and authentication failures have clear states and do not interrupt playback. Keep the optional saved ONVIF port override and Check controls action in camera settings. Automatically discover and retain ONVIF port/PTZ availability after saving or cloning without blocking video. Verify SOAP parsing/requests, motion bounds, stop behavior, and UI with a simulator; physical-camera movement is a separate user check. No presets, tours, tracking, or changes to camera PTZ configuration in this first pass. |
+| M8 | Saved views | Keep an All feeds view; create, name, edit, delete and switch additional views with selected cameras, ordering, and grid layout. Persist selection/layout; handle deleted cameras and empty views. |
+| M9 | Camera editing polish | Renaming and editing IP/hostname, username, password, paths, and engine already exist under Edit camera. Audit discoverability and improve that workflow, retaining masked credentials, password preservation, connection testing for connection changes, and independent clone editing. |
+| M10 | Assign camera coordinates | Click a map location and assign it to a camera; edit/remove optional latitude/longitude, validate coordinates, persist them, and leave cameras without coordinates usable. |
+| M11 | Map/satellite basemaps | Switch between street-map and satellite imagery. Choose provider, licensing/attribution, keys, privacy behavior and offline/error handling before implementation; never commit provider secrets. |
+| M12 | Global camera map | Show configured camera locations together, select a marker to identify/open its camera, and provide useful unassigned/empty states. Keep map and camera views consistent. |
+| M13 | Named locations and perimeters | Draw/edit freehand polygons, rectangles and circles; name locations and associate cameras with them. Persist validated geometry and associations, including rename/removal behavior. |
+
+Map-provider choices and location-data handling remain decisions for their own
+milestones. No maps, coordinates, view groups, or perimeter dependencies are added
+as part of PTZ. Recording, rewind and detection remain outside this scope.
+
+M7 intended files: pure PTZ IPC types in `watchtower-core`; SOAP/PTZ modules and
+tests in `watchtower-onvif`; a desktop PTZ controller/commands; `features/ptz`
+and expanded-grid integration; generated IPC types; design-token CSS; focused
+Rust/browser tests; README, validation notes, and an ADR. No schema migration or
+new third-party dependencies are expected for M7.

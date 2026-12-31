@@ -219,3 +219,73 @@ success, signing, clean-machine installation, or CI execution is claimed.
   before rebuilding the usual release path. No user camera configurations or
   real keychain entries were changed by verification. Loading the new backend
   requires fully closing the old app and reopening the rebuilt executable.
+
+## M7 optional PTZ, 2026-12-31
+
+- Pure tests verify IPC direction vectors, XML/profile parsing and deduplication,
+  bounded duration/range handling, safe same-camera service endpoints, and stale
+  target/credential invalidation. Profile tokens, service URLs and passwords do
+  not cross IPC; generated types expose only opaque IDs and capability flags.
+- Three local HTTP ONVIF simulator tests pass. Capability discovery is read-only;
+  each valid nudge sends ContinuousMove with a supported timeout no greater than
+  one second, then Stop. A move fault still triggers Stop, unsupported/auth-failed
+  cameras never move, and raw response details/passwords are absent from returned
+  errors and cleartext requests respectively. No real camera is actuated by tests.
+- Four Playwright PTZ checks pass for opt-in controls, Stop during a move, zoom
+  support, unsupported/auth states, required multi-profile selection, port
+  validation/invalidation, and releasing late capability results after collapse.
+  The same checks pass alongside a real synthetic Retina WebRTC video. PTZ IPC
+  is mocked in this browser harness; SOAP networking is covered by the Rust
+  simulator tests. `docs/screenshots/ptz-controls.png` uses synthetic footage.
+- Workspace Rust tests, eleven frontend tests, TypeScript/ESLint, workspace
+  Clippy, formatting, whitespace, and the four packaging checks pass. No new
+  dependencies or schema migrations were introduced; notices remain at 899
+  dependency versions. The standard package remains Retina-only.
+- Windows app/installers are rebuilt at the existing release paths. Native
+  WebView2/physical-camera movement remains a user check: expand the PTZ camera,
+  open PTZ controls, Check controls, then try a short nudge and Stop. No claim of
+  physical-camera compatibility, macOS/Linux PTZ validation, or signing is made.
+- `plan.md` records the requested M7–M13 feature order. M8–M13 remain planned;
+  camera renaming/connection editing already has a baseline implementation and
+  is scheduled for a later discoverability/polish audit.
+
+### PTZ sidebar refinement, 2026-12-31
+
+The expanded view now places an always-visible PTZ panel to the right of video.
+It automatically checks capabilities once per expansion (including under React
+StrictMode), and leaves unsupported, pending, or failed controls disabled rather
+than hiding them. Stop remains enabled during a supported move. At 850px and
+below the panel stacks below video without horizontal overflow.
+
+Five focused browser checks pass for the right-side layout, automatic check,
+disabled unsupported/auth-failed controls, Stop during motion, profile/port
+handling, late-response cleanup, and the narrow-window layout. TypeScript and
+ESLint pass. The previous manual-open/manual-check workflow above is historical;
+expanding a camera now reveals and checks controls automatically.
+
+The desktop/narrow layout checks also pass alongside live synthetic Retina video;
+the sidebar screenshot was refreshed and visually inspected. Eleven frontend
+tests pass, and the Retina-only Windows executable/installers were rebuilt.
+
+
+### ONVIF camera settings refinement, 2026-12-31
+
+ONVIF port overrides and Check controls now live in camera settings. Save/clone
+starts a bounded read-only background probe; detected port and compatible PTZ
+availability persist in migration 0003. An override takes precedence over automatic
+candidates. Existing rows default to automatic discovery. Settings checks use the
+saved target and never create a movement session; stale results are rejected.
+The expanded sidebar contains only status, profile selection and movement controls.
+
+Workspace tests, strict Clippy, TypeScript/ESLint and 11 frontend tests pass.
+Ten focused Playwright checks pass, including saved override validation, settings
+checks, clone preservation and the existing PTZ/discovery regression checks.
+The two sidebar layout tests also pass with live synthetic Retina WebRTC video;
+the refreshed screenshot was visually inspected. ONVIF simulator tests confirm
+read-only discovery retains the detected port even for non-PTZ cameras. Store
+round trips retain port/support metadata without altering MAC identity or storing
+credentials. Home cameras were not moved by these checks.
+
+The Retina-only Windows executable, NSIS installer and MSI rebuilt successfully;
+installer SHA256 checksums were refreshed. Default bundles retain no optional
+go2rtc/MediaMTX sidecar executables.

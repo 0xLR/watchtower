@@ -2,6 +2,7 @@ use watchtower_core::*;
 
 fn camera() -> Camera {
     let input = CameraInput {
+        onvif_port: Some(9090),
         media_engine: Some(MediaEngine::Retina),
         id: None,
         name: "Porch".into(),
@@ -23,6 +24,8 @@ fn clone_preserves_connection_and_identity_with_new_id_and_append_position() {
     let identity = CameraIdentity {
         camera_id: original.id.clone(),
         mac: Some("aa:bb:cc:11:22:33".into()),
+        onvif_port: Some(9090),
+        ptz_supported: Some(true),
         ..Default::default()
     };
     let (copy, copied_identity) = cloned_configuration(
@@ -40,6 +43,8 @@ fn clone_preserves_connection_and_identity_with_new_id_and_append_position() {
     assert_eq!(copy, expected);
     assert_eq!(copied_identity.camera_id, copy.id);
     assert_eq!(copied_identity.mac, identity.mac);
+    assert_eq!(copied_identity.onvif_port, Some(9090));
+    assert_eq!(copied_identity.ptz_supported, Some(true));
     assert_eq!(original.id, "porch");
 }
 

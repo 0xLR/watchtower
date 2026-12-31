@@ -52,12 +52,19 @@ pub async fn capture_identity(
         .unwrap_or_default()
         .into_iter()
         .find(|c| c.id == camera.id);
-    let mut identity = if previous.is_some_and(|old| old.host == camera.host) {
+    let reset_onvif = previous
+        .as_ref()
+        .is_some_and(|old| old.onvif_port != camera.onvif_port);
+    let mut identity = if previous.as_ref().is_some_and(|old| old.host == camera.host) {
         state.store.identity(&camera.id).await.unwrap_or_default()
     } else {
         watchtower_core::CameraIdentity::default()
     };
     identity.camera_id = camera.id.clone();
+    identity.ptz_supported = None;
+    if reset_onvif {
+        identity.onvif_port = None;
+    }
     if !camera.is_local {
         return identity;
     }
@@ -109,12 +116,13 @@ pub async fn capture_identity(
         .iter()
         .find(|d| d.host == camera.host)
         .and_then(|d| d.onvif_port);
-    let mut ports = vec![discovered_port.unwrap_or(2020), 80, 8080];
-    ports.dedup();
+    let ports =
+        watchtower_core::onvif_ports(camera.onvif_port, identity.onvif_port, discovered_port);
     for port in ports {
         if let Ok(info) =
             watchtower_onvif::device_info(&camera.host, port, &camera.username, password).await
         {
+            identity.onvif_port = Some(port);
             identity.serial = info.serial.or(identity.serial);
             identity.model = info.model.or(identity.model);
             break;

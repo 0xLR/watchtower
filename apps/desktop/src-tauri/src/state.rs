@@ -390,6 +390,7 @@ mod tests {
     }
     fn input() -> CameraInput {
         CameraInput {
+            onvif_port: None,
             media_engine: Some(MediaEngine::Go2rtc),
             id: None,
             name: "Synthetic camera".into(),

@@ -67,6 +67,7 @@ mod tests {
         let secrets = Arc::new(MemorySecrets::default());
         let store = Store::open(std::path::Path::new(":memory:")).await.unwrap();
         let input = CameraInput {
+            onvif_port: None,
             media_engine: Some(MediaEngine::Retina),
             id: None,
             name: "Porch".into(),

@@ -34,6 +34,7 @@ export function App() {
     void listen<AddressChanged>('camera:address-changed', event => {
       setNotice(`Camera address updated: ${event.payload.old_host} → ${event.payload.new_host}`); void refresh();
     }).then(unlisten => disposed ? unlisten() : cleanups.push(unlisten));
+    void listen<string>('camera:onvif-updated', () => { void refresh(); }).then(unlisten => disposed ? unlisten() : cleanups.push(unlisten));
     return () => { disposed = true; cleanups.forEach(unlisten => unlisten()); };
   }, [refresh]);
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(''), 10000); return () => clearTimeout(timer); }, [notice]);
@@ -59,7 +60,7 @@ export function App() {
     </main>
     <footer><span>WATCHTOWER / 0.2.0</span><span>{paused ? 'PLAYBACK PAUSED' : 'LOCAL ONLY'}</span></footer>
     {panel && <Dialog title={panel === 'add' ? 'Add camera' : panel === 'discovery' ? 'Find cameras' : panel === 'settings' ? 'Settings' : panel === 'cameras' ? 'Your cameras' : 'Edit camera'} onClose={() => setPanel(undefined)}>
-      {(panel === 'add' || edit) && <CameraForm key={edit?.camera.id ?? discovered?.host ?? 'new'} initialHost={discovered ? `${discovered.host}:${discovered.port || 554}` : undefined} initialName={discovered?.name ?? discovered?.model ?? undefined} discovered={!!discovered?.endpoint_uuid} camera={edit?.camera} onSaved={changed} onCloned={cloned} onCancel={() => setPanel(undefined)} />}
+      {(panel === 'add' || edit) && <CameraForm key={edit?.camera.id ?? discovered?.host ?? 'new'} initialHost={discovered ? `${discovered.host}:${discovered.port || 554}` : undefined} initialName={discovered?.name ?? discovered?.model ?? undefined} discovered={!!discovered?.endpoint_uuid} camera={edit?.camera} identity={edit?.identity} onSaved={changed} onCloned={cloned} onCancel={() => setPanel(undefined)} />}
       {panel === 'discovery' && snapshot && <DiscoveryPanel settings={snapshot.settings} onAdd={device => { setDiscovered(device); setPanel('add'); }} />}
       {panel === 'settings' && snapshot && <SettingsForm settings={snapshot.settings} onSaved={() => { setPanel(undefined); void refresh(); }} />}
       {panel === 'cameras' && <div className="stack">{cloneError && <p className="error-line" role="alert">{cloneError}</p>}{count === 0 && <p className="supporting">No cameras configured.</p>}{snapshot?.cameras.map(view => <div className="camera-list-row" key={view.camera.id}><div><strong>{view.camera.name}</strong><p>{view.camera.host}:{view.camera.port}</p><span className="field-help">{view.tracking ? 'Address tracking enabled' : view.camera.is_local ? view.identity.mac || view.identity.onvif_endpoint_uuid || view.identity.serial ? 'Choose a camera network in Settings to enable address tracking' : 'Address tracking unavailable: no stable identity found' : 'Remote host: address tracking off'}</span></div><div className="actions"><Button disabled={!!cloning} onClick={() => setPanel(view.camera.id)}>Edit</Button><Button disabled={!!cloning} aria-label={`Clone ${view.camera.name}`} onClick={() => void clone(view.camera.id)}>{cloning === view.camera.id ? 'Cloning…' : 'Clone'}</Button></div></div>)}<Button onClick={() => { setDiscovered(undefined); setPanel('add'); }}>+ Add camera</Button></div>}

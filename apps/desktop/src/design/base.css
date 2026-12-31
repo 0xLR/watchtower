@@ -105,3 +105,17 @@ summary { cursor: pointer; font-size: 12px; color: var(--text-secondary); margin
 @media (prefers-reduced-motion: no-preference) { .camera-status { transition: color 180ms linear; } }
 .camera-grid .player-wrap { min-height: 0; }
 .video-stage { overflow: hidden; }
+.camera-feed { min-width: 0; }
+.is-expanded .camera-view { display: grid; grid-template-columns: minmax(0, 1fr) 280px; align-items: start; }
+.ptz-section { padding: 16px; border-left: 1px solid var(--hairline); align-self: stretch; min-width: 0; }
+.ptz-panel { display: grid; gap: 12px; color: var(--text-primary); }
+.ptz-panel .field { min-width: 0; max-width: 100%; }
+.ptz-panel .field input, .ptz-panel .field select { width: 100%; }
+.ptz-panel .eyebrow { margin: 0; }
+.ptz-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 20px; }
+.ptz-pad { display: grid; grid-template-columns: repeat(3, 52px); gap: 6px; }
+.ptz-pad .button { min-height: 40px; padding: 8px; }
+@media (max-width: 850px) {
+  .is-expanded .camera-view { grid-template-columns: minmax(0, 1fr); }
+  .ptz-section { border-left: 0; border-top: 1px solid var(--hairline); }
+}

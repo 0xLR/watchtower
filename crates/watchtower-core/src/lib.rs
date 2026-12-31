@@ -52,3 +52,5 @@ mod camera;
 pub use camera::*;
 mod cloning;
 pub use cloning::cloned_configuration;
+mod ptz;
+pub use ptz::*;

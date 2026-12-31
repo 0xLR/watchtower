@@ -3,6 +3,7 @@ use watchtower_netid::is_configured_device;
 
 fn saved() -> (Camera, CameraIdentity) {
     let input = CameraInput {
+        onvif_port: None,
         media_engine: None,
         id: None,
         name: "Porch".into(),

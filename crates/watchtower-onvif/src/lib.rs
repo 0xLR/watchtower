@@ -1,4 +1,7 @@
-//! Minimal ONVIF device information. PTZ remains out of scope.
+//! ONVIF device information and optional bounded PTZ control.
+pub mod ptz;
+mod ptz_model;
+mod soap;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use sha1::{Digest, Sha1};
 use std::time::Duration;

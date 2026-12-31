@@ -14,9 +14,22 @@ platform/hardware checks remain acceptance gates rather than assumed successes.
 | M5 | Pure matcher, backend health watcher, backoff, recovery, transactional updates and events | Physical DHCP reassignment while watching |
 | M6 | Empty/error states, keyboard paths, preferences, notices, installer configuration, screenshots and user docs | Signing/notarization credentials and clean-machine installer review |
 
-Recording, PTZ, rewind/timeline, detection and multi-site remain future work.
+Recording, rewind/timeline, detection and multi-site remain future work.
 Future Rust crates and frontend feature directories fit the existing boundaries.
 
 On 2026-11-10 the user authorized selectable engines: native Retina plus optional
 go2rtc and MediaMTX sidecars. ADR 0006 records the facade, compatible settings
 migration, per-camera overrides, transport capabilities and verification scope.
+
+On 2026-12-31 the user requested the following feature order. Only M7 is active;
+see `plan.md` section 12 for acceptance criteria and scope.
+
+| Milestone | Status | Feature |
+| --- | --- | --- |
+| M7 | Implemented; physical camera check pending | Optional ONVIF PTZ in the expanded camera view |
+| M8 | Planned | Named saved views with selected feeds and grid settings |
+| M9 | Planned audit/polish | Camera renaming and manual connection editing (baseline already exists) |
+| M10 | Planned | Assign coordinates by clicking a map |
+| M11 | Planned | Street-map/satellite switching |
+| M12 | Planned | Global camera map |
+| M13 | Planned | Named locations with drawn perimeters and camera associations |

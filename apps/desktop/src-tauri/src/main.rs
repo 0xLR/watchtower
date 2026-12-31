@@ -3,10 +3,12 @@ mod cloning;
 mod commands;
 mod engines;
 mod logging;
+mod ptz;
 mod recovery;
 mod state;
 use commands::cameras::*;
 use commands::discovery::*;
+use commands::ptz::*;
 use tauri::Manager;
 #[tauri::command]
 fn app_info() -> watchtower_core::AppInfo {
@@ -23,6 +25,7 @@ fn main() {
         .with_writer(|| logging::RedactingWriter::new(std::io::stderr()))
         .init();
     let application = tauri::Builder::default()
+        .manage(std::sync::Arc::new(ptz::Controller::default()))
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.show();
@@ -49,7 +52,12 @@ fn main() {
             save_settings,
             network_interfaces,
             scan_cameras,
-            player_state
+            player_state,
+            ptz_capabilities,
+            check_onvif,
+            ptz_move,
+            ptz_stop,
+            ptz_release
         ])
         .build(tauri::generate_context!());
     match application {
@@ -58,6 +66,9 @@ fn main() {
                 event,
                 tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit
             ) {
+                if let Some(ptz) = app.try_state::<std::sync::Arc<ptz::Controller>>() {
+                    tauri::async_runtime::block_on(ptz.shutdown());
+                }
                 if let Some(state) = app.try_state::<std::sync::Arc<state::AppState>>() {
                     if let Ok(media) = state.media() {
                         tauri::async_runtime::block_on(media.shutdown());

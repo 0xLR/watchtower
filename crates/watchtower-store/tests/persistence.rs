@@ -38,6 +38,8 @@ async fn migration_preserves_implicit_go2rtc_for_existing_cameras() {
         watchtower_core::MediaEngine::Go2rtc
     );
     assert!(store.cameras().await.unwrap()[0].media_engine.is_none());
+    assert_eq!(store.cameras().await.unwrap()[0].onvif_port, None);
+    assert_eq!(store.identity("legacy").await.unwrap().ptz_supported, None);
     store.close().await;
     std::fs::remove_file(initial).unwrap();
     std::fs::remove_dir(migrations).unwrap();
@@ -53,6 +55,7 @@ async fn persistence_identity_order_and_secret_boundary() {
     let store = Store::open(&path).await.unwrap();
     let secret = "unique-watchtower-secret-p@ss";
     let input = CameraInput {
+        onvif_port: Some(9090),
         media_engine: Some(watchtower_core::MediaEngine::Retina),
         id: None,
         name: "Front".into(),
@@ -75,6 +78,7 @@ async fn persistence_identity_order_and_secret_boundary() {
         ..Default::default()
     };
     store.save(&camera, &identity).await.unwrap();
+    store.record_onvif(&camera.id, 9090, true).await.unwrap();
     let mut second = camera.clone();
     second.id = "camera-b".into();
     second.name = "Back".into();
@@ -109,6 +113,10 @@ async fn persistence_identity_order_and_secret_boundary() {
         cameras[1].media_engine,
         Some(watchtower_core::MediaEngine::Retina)
     );
+    assert_eq!(cameras[1].onvif_port, Some(9090));
+    let detected = reopened.identity(&camera.id).await.unwrap();
+    assert_eq!(detected.onvif_port, Some(9090));
+    assert_eq!(detected.ptz_supported, Some(true));
     assert_eq!(cameras[0].id, second.id);
     assert_eq!(cameras[1].host, "192.168.1.30");
     assert_eq!(

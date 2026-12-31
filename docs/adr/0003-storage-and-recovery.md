@@ -30,3 +30,6 @@ If media registration fails after SQLite commits, the camera is still saved.
 Return its ID and mark it unreachable; a later playback request reconciles the
 exact stored source. Do not return an unsaved-camera error after persistence.
 A real-sidecar regression test covers a crash between connection test and save.
+
+The original PTZ exclusion above applied to v0.1. User-authorized post-v0.1 PTZ
+is now covered by [ADR 0010](0010-optional-onvif-ptz.md).

@@ -30,6 +30,17 @@ views use the main stream. Drag tiles or use their arrow controls to reorder.
 Choose one to four columns or fit-to-count; additional cameras remain scrollable.
 Playback pauses when the window is hidden or minimized.
 
+Expand a camera to see PTZ controls beside its video. Availability is checked
+automatically; unsupported controls stay visible but greyed out. Tap an enabled
+arrow for a short pan/tilt nudge, or use zoom if the camera advertises it.
+**Stop** stays available during a move. The saved camera
+account needs ONVIF control permission; the optional ONVIF port override and Check controls action are in Cameras → Edit.
+ONVIF port and PTZ support are discovered automatically after saving a camera.
+Leave the override blank for automatic discovery. Use **Check controls** in camera
+settings to retry with the saved account. Narrow windows stack the controls
+below the video. Cameras without compatible controls continue playing normally.
+This first pass uses bounded nudges rather than presets or continuous holds.
+
 Find cameras shows devices that are not already configured, matching saved device
 identity and addresses. To show the same stream twice, open **Cameras → Clone**
 or **Edit camera → Clone camera**. The copy gets a separate tile, a distinct name,
@@ -117,8 +128,8 @@ uses random launch credentials, every listener is loopback-only, and the player
 receives playback access through a restricted local gateway. No external STUN,
 remote scripts, cloud accounts or telemetry are used.
 
-The current release includes live viewing, camera setup, discovery and address
-recovery. Recording, PTZ, rewind, detection and remote site management remain
+The current release includes live viewing, camera setup, discovery, address
+recovery and optional ONVIF PTZ. Recording, rewind, detection and remote site management remain
 future work. RTSP URL query parameters are restricted to `channel`, `subtype`,
 `unicast` and `proto` so tokens/passwords cannot accidentally enter SQLite.
 

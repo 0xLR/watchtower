@@ -1,6 +1,7 @@
 use watchtower_core::{parse_address, redact, CameraInput};
 fn input(address: &str) -> CameraInput {
     CameraInput {
+        onvif_port: None,
         media_engine: None,
         id: None,
         name: "Camera".into(),

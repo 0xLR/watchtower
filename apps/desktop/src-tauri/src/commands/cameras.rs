@@ -1,3 +1,4 @@
+use crate::ptz::Controller;
 use crate::state::{stream_id, AppState};
 use std::sync::Arc;
 use tauri::State;
@@ -15,12 +16,26 @@ pub async fn test_camera(
     state.test_camera(input).await
 }
 #[tauri::command]
-pub async fn save_camera(state: State<'_, Arc<AppState>>, token: String) -> Result<String, String> {
-    state.save_camera(&token).await
+pub async fn save_camera(
+    state: State<'_, Arc<AppState>>,
+    ptz: State<'_, Arc<Controller>>,
+    app: tauri::AppHandle,
+    token: String,
+) -> Result<String, String> {
+    let id = state.save_camera(&token).await?;
+    ptz.schedule_probe(state.inner().clone(), app, id.clone());
+    Ok(id)
 }
 #[tauri::command]
-pub async fn clone_camera(state: State<'_, Arc<AppState>>, id: String) -> Result<String, String> {
-    state.clone_camera(&id).await
+pub async fn clone_camera(
+    state: State<'_, Arc<AppState>>,
+    ptz: State<'_, Arc<Controller>>,
+    app: tauri::AppHandle,
+    id: String,
+) -> Result<String, String> {
+    let id = state.clone_camera(&id).await?;
+    ptz.schedule_probe(state.inner().clone(), app, id.clone());
+    Ok(id)
 }
 #[tauri::command]
 pub async fn playback(

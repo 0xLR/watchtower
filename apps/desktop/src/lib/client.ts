@@ -21,3 +21,10 @@ export const networkInterfaces = () => invoke<NetworkInterface[]>('network_inter
 export const scanCameras = (interfaces: string[], sweep: boolean) => invoke<ScanResult>('scan_cameras', { interfaces, sweep });
 import type { StreamStatus } from '../../../../packages/ipc-types/StreamStatus';
 export const reportPlayerState = (id: string, main: boolean, status: StreamStatus) => invoke<void>('player_state', { id, main, status });
+import type { PtzCapabilities } from '../../../../packages/ipc-types/PtzCapabilities';
+import type { PtzDirection } from '../../../../packages/ipc-types/PtzDirection';
+export const getPtzCapabilities = (id: string) => invoke<PtzCapabilities>('ptz_capabilities', { id });
+export const checkOnvif = (id: string) => invoke<PtzCapabilities>('check_onvif', { id });
+export const movePtz = (id: string, session: string, profile: string, direction: PtzDirection) => invoke<void>('ptz_move', { id, session, profile, direction });
+export const stopPtz = (id: string, session: string, profile: string) => invoke<void>('ptz_stop', { id, session, profile });
+export const releasePtz = (id: string, session: string) => invoke<void>('ptz_release', { id, session });

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import type { Playback } from '../../../../../packages/ipc-types/Playback';
 import { StreamPlayer, type PlayerState } from '../../player/StreamPlayer';
 import { columnsFor, reorder, type Layout } from './layout';
+import { PtzPanel } from '../ptz/PtzPanel';
 
 type GridCamera = { id: string; name: string; host: string; media_engine?: string | null };
 type GridProps = {
@@ -19,8 +20,9 @@ function CameraTile({ camera, expanded, paused, main, playback, onState, onExpan
   const state = useCallback((value: PlayerState) => { setStatus(value); onState(camera.id, value, main); }, [camera.id, onState, main]);
   return <article className={`camera-tile ${expanded ? 'is-expanded' : ''}`}>
     <header className="camera-header"><div className="camera-title"><span className="camera-index">{String(index + 1).padStart(2, '0')}</span><button className="text-button camera-name" onClick={onExpand} aria-label={`${expanded ? 'Collapse' : 'Expand'} ${camera.name}`}>{camera.name}</button></div><div className="tile-actions"><button className="icon-button" onClick={() => move(-1)} aria-label={`Move ${camera.name} earlier`}>←</button><button className="icon-button" onClick={() => move(1)} aria-label={`Move ${camera.name} later`}>→</button><button className="icon-button" onClick={onEdit} aria-label={`Edit ${camera.name}`}>···</button></div></header>
-    <div className="video-stage" onClick={onExpand}><StreamPlayer load={load} paused={paused} onState={state} /></div>
+    <div className="camera-view"><div className="camera-feed"><div className="video-stage" onClick={onExpand}><StreamPlayer load={load} paused={paused} onState={state} /></div>
     <div className="camera-footer"><span className={`camera-status ${status === 'live' ? 'live' : status === 'unreachable' ? 'fault' : ''}`}><i />{status === 'live' ? 'LIVE' : status.toUpperCase()}</span><span>{new Date().toLocaleTimeString([], { hour12: false })} / {main ? 'MAIN' : 'SUB'} / {camera.host}</span></div>
+    </div>{expanded && <aside className="ptz-section"><PtzPanel id={camera.id} paused={paused} /></aside>}</div>
   </article>;
 }
 export function CameraGrid(props: GridProps) {

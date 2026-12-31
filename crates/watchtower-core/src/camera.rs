@@ -6,6 +6,8 @@ use ts_rs::TS;
 #[ts(export, export_to = "../../../packages/ipc-types/Camera.ts")]
 pub struct Camera {
     #[serde(default)]
+    pub onvif_port: Option<u16>,
+    #[serde(default)]
     pub media_engine: Option<crate::MediaEngine>,
     pub id: String,
     pub name: String,
@@ -25,6 +27,8 @@ pub struct Camera {
 #[ts(export, export_to = "../../../packages/ipc-types/CameraInput.ts")]
 pub struct CameraInput {
     #[serde(default)]
+    pub onvif_port: Option<u16>,
+    #[serde(default)]
     pub media_engine: Option<crate::MediaEngine>,
     pub id: Option<String>,
     pub name: String,
@@ -38,6 +42,10 @@ pub struct CameraInput {
 #[derive(Debug, Clone, Default, Serialize, Deserialize, TS, PartialEq, Eq)]
 #[ts(export, export_to = "../../../packages/ipc-types/CameraIdentity.ts")]
 pub struct CameraIdentity {
+    #[serde(default)]
+    pub onvif_port: Option<u16>,
+    #[serde(default)]
+    pub ptz_supported: Option<bool>,
     pub camera_id: String,
     pub mac: Option<String>,
     pub onvif_endpoint_uuid: Option<String>,
@@ -94,6 +102,7 @@ pub struct AddressChanged {
 }
 
 pub struct ParsedAddress {
+    pub onvif_port: Option<u16>,
     pub media_engine: Option<crate::MediaEngine>,
     pub host: String,
     pub port: u16,
@@ -129,6 +138,9 @@ fn safe_path(path: &str) -> bool {
         })
 }
 pub fn parse_address(input: &CameraInput) -> Result<ParsedAddress, AddressError> {
+    if input.onvif_port == Some(0) {
+        return Err(AddressError);
+    }
     let address = input.address.trim();
     if address.is_empty()
         || address.chars().any(char::is_control)
@@ -209,6 +221,7 @@ pub fn parse_address(input: &CameraInput) -> Result<ParsedAddress, AddressError>
         })
     });
     Ok(ParsedAddress {
+        onvif_port: input.onvif_port,
         media_engine: input.media_engine,
         is_local: is_private(&host),
         host,
@@ -229,6 +242,7 @@ pub fn parse_address(input: &CameraInput) -> Result<ParsedAddress, AddressError>
 impl ParsedAddress {
     pub fn into_camera(self, id: String, name: String, created_at: i64, sort_order: i32) -> Camera {
         Camera {
+            onvif_port: self.onvif_port,
             media_engine: self.media_engine,
             id,
             name: name.trim().into(),

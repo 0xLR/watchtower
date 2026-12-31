@@ -46,6 +46,7 @@ impl Store {
         rows.into_iter()
             .map(|row| {
                 Ok(Camera {
+                    onvif_port: row.try_get("onvif_port")?,
                     media_engine: row
                         .try_get::<Option<String>, _>("media_engine")?
                         .map(|value| serde_json::from_value(serde_json::Value::String(value)))
@@ -76,12 +77,33 @@ impl Store {
             .map(serde_json::to_value)
             .transpose()?
             .and_then(|v| v.as_str().map(str::to_owned));
-        sqlx::query("UPDATE cameras SET media_engine=? WHERE id=?")
+        sqlx::query("UPDATE cameras SET media_engine=?,onvif_port=? WHERE id=?")
             .bind(engine)
+            .bind(camera.onvif_port)
+            .bind(&camera.id)
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("UPDATE camera_identity SET onvif_port=?,ptz_supported=? WHERE camera_id=?")
+            .bind(identity.onvif_port)
+            .bind(identity.ptz_supported)
             .bind(&camera.id)
             .execute(&mut *tx)
             .await?;
         tx.commit().await?;
+        Ok(())
+    }
+    pub async fn record_onvif(
+        &self,
+        id: &str,
+        port: u16,
+        supported: bool,
+    ) -> Result<(), StoreError> {
+        sqlx::query("INSERT INTO camera_identity(camera_id,onvif_port,ptz_supported) VALUES(?,?,?) ON CONFLICT(camera_id) DO UPDATE SET onvif_port=excluded.onvif_port,ptz_supported=excluded.ptz_supported")
+            .bind(id)
+            .bind(port)
+            .bind(supported)
+            .execute(&self.pool)
+            .await?;
         Ok(())
     }
     pub async fn identity(&self, id: &str) -> Result<CameraIdentity, StoreError> {
@@ -96,6 +118,8 @@ impl Store {
             });
         };
         Ok(CameraIdentity {
+            onvif_port: row.try_get("onvif_port")?,
+            ptz_supported: row.try_get("ptz_supported")?,
             camera_id: id.into(),
             mac: row.try_get("mac")?,
             onvif_endpoint_uuid: row.try_get("onvif_endpoint_uuid")?,
