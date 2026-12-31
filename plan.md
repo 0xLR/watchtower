@@ -5,8 +5,8 @@ A plan for an AI coding agent to build an open-source desktop app that discovers
 **Current scope update, 2026-12-31:** the original v0.1 exclusions and M0–M6
 below are historical baseline requirements. The app is now v0.2, with native
 Retina by default and optional go2rtc/MediaMTX builds. The user has explicitly
-authorized PTZ as the next feature. Implement only M7 now; the ordered M8–M13
-backlog in section 12 is planned, not authorized for implementation yet.
+authorized PTZ (M7), then explicitly requested M10–M12 next. M10–M12 are
+implemented in that order; M8–M9 remain queued and M13 remains planned.
 
 Implementation exception approved by the user on 2026-11-09: retain Tauri's
 transitive MPL-2.0 crates (`cssparser`, `cssparser-macros`, `dtoa-short`,
@@ -279,12 +279,21 @@ Work on one feature at a time, finish and verify it before starting the next.
 | M12 | Global camera map | Show configured camera locations together, select a marker to identify/open its camera, and provide useful unassigned/empty states. Keep map and camera views consistent. |
 | M13 | Named locations and perimeters | Draw/edit freehand polygons, rectangles and circles; name locations and associate cameras with them. Persist validated geometry and associations, including rename/removal behavior. |
 
-Map-provider choices and location-data handling remain decisions for their own
-milestones. No maps, coordinates, view groups, or perimeter dependencies are added
-as part of PTZ. Recording, rewind and detection remain outside this scope.
+Map-provider and local-coordinate decisions are recorded in ADR 0011. M10–M12
+use Leaflet, OpenStreetMap streets and USGS satellite/aerial imagery, with online
+tiles opt-in and no account/key. Coordinates persist locally. M8–M9 and M13
+remain queued; no saved-view or perimeter implementation is included. Recording, rewind and detection remain outside this scope.
 
 M7 intended files: pure PTZ IPC types in `watchtower-core`; SOAP/PTZ modules and
 tests in `watchtower-onvif`; a desktop PTZ controller/commands; `features/ptz`
 and expanded-grid integration; generated IPC types; design-token CSS; focused
 Rust/browser tests; README, validation notes, and an ADR. No schema migration or
 new third-party dependencies are expected for M7.
+
+
+M10–M12 implementation (2026-12-31): assign/edit/remove optional coordinates in
+camera settings independently of RTSP tests; switch street/imagery basemaps;
+show all assigned cameras in the Map workspace with marker/list selection and
+open-live/edit actions. Unknown camera locations remain usable and listed.
+Imagery detail outside the U.S. is limited by the USGS provider. See ADR 0011 and
+validation.md for privacy, attribution, data migration and verification scope.
